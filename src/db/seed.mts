@@ -64,7 +64,9 @@ async function main() {
       login: "admin", nome: "Administrador", hashPalavraPasse: await hashPalavraPasse(pw),
       papelGlobal: "admin", deveMudarPalavraPasse: true,
     }).returning();
-    console.log(`Administrador criado. Login: admin  Palavra-passe temporária: ${pw}`);
+    console.log(process.env.SEED_ADMIN_PASSWORD
+      ? "Administrador criado (login: admin) com a palavra-passe de SEED_ADMIN_PASSWORD."
+      : `Administrador criado. Login: admin  Palavra-passe temporária: ${pw}`);
   }
 
   if (!exemplo) return;
