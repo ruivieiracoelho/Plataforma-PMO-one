@@ -1,0 +1,1 @@
+ALTER TABLE "gates" ADD COLUMN "ronda" integer DEFAULT 0 NOT NULL;

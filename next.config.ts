@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
+// Aplicação interna, totalmente dinâmica (dados por utilizador autenticado).
+// Por isso não ativamos cacheComponents nem partialPrefetching.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {

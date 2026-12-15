@@ -1,0 +1,53 @@
+# Plataforma PMO, PPM e Capacidade
+
+Plataforma web própria para o PMO gerir projetos segundo a metodologia interna (5 fases com gates), o portfolio e a capacidade. Construída e mantida pelo Rui com o Claude Code. Até 30 utilizadores, uso interno.
+
+## Idioma e escrita
+- Responder e escrever sempre em português de Portugal ("utilizador", "ficheiro", "equipa").
+- Interface em PT-PT; todos os textos num ficheiro de traduções (EN mais tarde).
+- Marcar suposições com `[Pressuposto]`. Não inventar números.
+
+## Decisões fechadas
+- Sem MVP: tudo em âmbito, construído por vagas V0 a V5 (`docs/08-roadmap.md`). Fechar e testar uma vaga antes da seguinte.
+- Login com utilizador e palavra-passe (sem SSO). Autorização sempre no servidor.
+- Sem integrações (M365, Jira, ERP, e-mail).
+- Artefactos preenchidos na aplicação; PDF via páginas imprimíveis.
+
+## Stack (proposta, `docs/07-arquitetura.md`)
+Next.js (App Router) + TypeScript, Tailwind + shadcn/ui, PostgreSQL com Drizzle ORM e migrações, alojamento Vercel + Postgres na UE.
+
+## Regras de domínio críticas
+- Código de projeto `PRJ.NNNN` sequencial, único, imutável.
+- E-mail: `[PRJ.0132 - Nome] Assunto`; documentos: `PRJ.0132.Nome.TIPO.ext`.
+- Fases START, PLAN, EXECUTE, DELIVER, FINISH; a fase só muda por decisão de gate; decisões imutáveis.
+- RACI: exatamente um Accountable por atividade.
+- RAG do projeto = RAG do último PDS submetido.
+- Roadmap do portfolio: uma barra por projeto com segmentos coloridos por fase.
+- Ver regras completas em `docs/05-modelo-de-dominio.md` §3.
+
+## Documentos
+1. [Visão e âmbito](docs/01-visao-e-ambito.md)
+2. [Personas e perfis](docs/02-personas-e-perfis.md)
+3. [Requisitos funcionais](docs/03-requisitos-funcionais.md)
+4. [Fluxos e gates](docs/04-fluxos-e-gates.md)
+5. [Modelo de domínio](docs/05-modelo-de-dominio.md)
+6. [Requisitos não funcionais](docs/06-requisitos-nao-funcionais.md)
+7. [Arquitetura](docs/07-arquitetura.md)
+8. [Roadmap](docs/08-roadmap.md)
+9. [Backlog](docs/09-backlog.md)
+10. [Riscos e decisões](docs/10-riscos-e-decisoes.md)
+
+## Convenções de código
+- Pastas por domínio: `auth`, `portfolio`, `projeto`, `ciclo-vida`, `artefactos`, `execucao`, `financas`, `beneficios`, `capacidade`, `relatorios`, `admin`, `auditoria`.
+- Toda a escrita passa por uma Server Action que chama `podeFazer(...)` e regista auditoria.
+- Segredos só em variáveis de ambiente.
+- Testes automáticos para regras de domínio e permissões.
+
+## Como correr
+- `npm install`
+- `.env.local` com `DATABASE_URL` (ver `.env.example`)
+- `npm run db:migrate` e `npm run db:seed -- --exemplo`
+- `npm run dev` · testes: `npm test`
+- Em produção (Vercel), `npm run build` aplica migrações e cria o Administrador se não existir (`SEED_ADMIN_PASSWORD`).
+
+@AGENTS.md
