@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 const ABAS = [
   ["", "Visão geral"], ["ciclo", "Ciclo de vida e gates"], ["charter", "Charter"], ["stakeholders", "Stakeholders"],
   ["equipa", "Equipa"], ["raci", "RACI"], ["drn", "DRN e requisitos"], ["beneficios", "Benefícios e alinhamento"],
-  ["plano", "WBS e plano"], ["pds", "PDS"], ["riscos", "Riscos"], ["registos", "Issues, decisões e ações"], ["alteracoes", "Change requests"],
+  ["plano", "WBS e plano"], ["alocacoes", "Recursos"], ["pds", "PDS"], ["riscos", "Riscos"], ["registos", "Issues, decisões e ações"], ["alteracoes", "Change requests"],
   ["financas", "Finanças"], ["fecho", "Entrega e fecho"], ["documentos", "Documentos e dependências"],
 ] as const;
 

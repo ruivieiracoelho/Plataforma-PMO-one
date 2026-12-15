@@ -487,3 +487,54 @@ export const planoComunicacao = pgTable("plano_comunicacao", {
   nivelDetalhe: text("nivel_detalhe"),
   ...auditoria,
 });
+
+// ---------- V4 · Capacidade ----------
+export const tipoAusencia = pgEnum("tipo_ausencia", ["ferias", "ausencia", "feriado", "bau", "formacao"]);
+
+export const equipas = pgTable("equipas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  responsavelId: uuid("responsavel_id").references(() => utilizadores.id),
+  ...auditoria,
+}, (t) => [uniqueIndex("equipas_nome_uq").on(t.nome)]);
+
+export const recursos = pgTable("recursos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  utilizadorId: uuid("utilizador_id").references(() => utilizadores.id),
+  equipaId: uuid("equipa_id").references(() => equipas.id),
+  externo: boolean("externo").notNull().default(false),
+  perfil: text("perfil").notNull(), // perfil genérico, ex.: "Analista SAP"
+  competencias: text("competencias"), // separadas por vírgula
+  rate: numeric("rate", { precision: 10, scale: 2 }),
+  horasSemana: numeric("horas_semana", { precision: 5, scale: 1 }).notNull().default("40"),
+  percentProjetos: integer("percent_projetos").notNull().default(100),
+  ativo: boolean("ativo").notNull().default(true),
+  ...auditoria,
+});
+
+/** Ausência de um recurso; recursoId nulo = feriado/ausência para todos. horasDia nulo = dia inteiro. */
+export const ausencias = pgTable("ausencias", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recursoId: uuid("recurso_id").references(() => recursos.id, { onDelete: "cascade" }),
+  tipo: tipoAusencia("tipo").notNull(),
+  inicio: date("inicio").notNull(),
+  fim: date("fim").notNull(),
+  horasDia: numeric("horas_dia", { precision: 4, scale: 1 }),
+  descricao: text("descricao"),
+  ...auditoria,
+}, (t) => [index("ausencias_recurso_idx").on(t.recursoId)]);
+
+/** Alocação de procura: por perfil genérico (recursoId nulo) ou por pessoa. */
+export const alocacoes = pgTable("alocacoes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  fase: tipoFase("fase"),
+  recursoId: uuid("recurso_id").references(() => recursos.id),
+  perfil: text("perfil").notNull(),
+  inicio: date("inicio").notNull(),
+  fim: date("fim").notNull(),
+  percentagem: integer("percentagem").notNull(),
+  nota: text("nota"),
+  ...auditoria,
+}, (t) => [index("alocacoes_projeto_idx").on(t.projetoId), index("alocacoes_recurso_idx").on(t.recursoId)]);

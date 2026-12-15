@@ -238,3 +238,95 @@ export const NOMES_TIPO_DOC: Record<string, string> = {
   PLN: "Plano / calendário", KOF: "Kick-off", PDS: "Ponto de situação", ATA: "Ata de reunião", CR: "Change request",
   TST: "Plano / relatório de testes", FRM: "Formação", ACE: "Auto de aceitação", FCH: "Relatório de fecho", OUT: "Outro",
 };
+
+// ---------- Capacidade (V4) ----------
+export type Granularidade = "semana" | "mes";
+export interface Periodo { inicio: string; fim: string; rotulo: string }
+export interface AusenciaCalc { recursoId: string | null; inicio: string; fim: string; horasDia: string | number | null }
+export interface RecursoCalc { id: string; horasSemana: string | number; percentProjetos: number }
+export interface AlocacaoCalc { recursoId: string | null; inicio: string; fim: string; percentagem: number }
+
+/** Semana de referência para perfis genéricos [Pressuposto: 40 h]. */
+export const HORAS_SEMANA_PADRAO = 40;
+
+const diaUTC = (iso: string) => new Date(iso + "T00:00:00Z");
+const isoUTC = (d: Date) => d.toISOString().slice(0, 10);
+const somarDias = (iso: string, n: number) => { const d = diaUTC(iso); d.setUTCDate(d.getUTCDate() + n); return isoUTC(d); };
+
+/** Segunda-feira da semana de uma data. */
+export function inicioSemana(iso: string): string {
+  const d = diaUTC(iso); const w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return isoUTC(d);
+}
+
+/** Dias úteis (seg-sex) entre duas datas, inclusive. */
+export function diasUteis(inicio: string, fim: string): string[] {
+  const r: string[] = [];
+  for (let d = inicio; d <= fim; d = somarDias(d, 1)) { const w = diaUTC(d).getUTCDay(); if (w !== 0 && w !== 6) r.push(d); }
+  return r;
+}
+
+export function periodos(de: string, n: number, gran: Granularidade): Periodo[] {
+  const r: Periodo[] = [];
+  if (gran === "semana") {
+    let s = inicioSemana(de);
+    for (let i = 0; i < n; i++) {
+      const f = somarDias(s, 6);
+      r.push({ inicio: s, fim: f, rotulo: `${s.slice(8, 10)}/${s.slice(5, 7)}` });
+      s = somarDias(s, 7);
+    }
+  } else {
+    let [a, m] = de.slice(0, 7).split("-").map(Number);
+    for (let i = 0; i < n; i++) {
+      const ini = `${a}-${String(m).padStart(2, "0")}-01`;
+      const fim = isoUTC(new Date(Date.UTC(a, m, 0)));
+      r.push({ inicio: ini, fim, rotulo: `${String(m).padStart(2, "0")}/${String(a).slice(2)}` });
+      m++; if (m > 12) { m = 1; a++; }
+    }
+  }
+  return r;
+}
+
+/** Horas de ausência num dia para um recurso (feriados globais contam para todos). Dia inteiro = Infinity. */
+function horasAusencia(dia: string, recursoId: string | null, aus: AusenciaCalc[]): number {
+  let h = 0;
+  for (const a of aus) {
+    if ((a.recursoId === null || a.recursoId === recursoId) && a.inicio <= dia && dia <= a.fim) {
+      if (a.horasDia === null || a.horasDia === "") return Infinity;
+      h += Number(a.horasDia);
+    }
+  }
+  return h;
+}
+
+/** Horas disponíveis para projetos no período: (horas/dia - ausências) x % para projetos. */
+export function capacidadeHoras(r: RecursoCalc, aus: AusenciaCalc[], p: Periodo): number {
+  const hDia = Number(r.horasSemana) / 5;
+  let t = 0;
+  for (const d of diasUteis(p.inicio, p.fim)) t += Math.max(0, hDia - horasAusencia(d, r.id, aus));
+  return (t * r.percentProjetos) / 100;
+}
+
+/** Horas pedidas por uma alocação no período (dias úteis sem feriados globais). */
+export function procuraHoras(a: AlocacaoCalc, horasSemana: number, aus: AusenciaCalc[], p: Periodo): number {
+  const ini = a.inicio > p.inicio ? a.inicio : p.inicio;
+  const fim = a.fim < p.fim ? a.fim : p.fim;
+  if (ini > fim) return 0;
+  const globais = aus.filter((x) => x.recursoId === null);
+  const dias = diasUteis(ini, fim).filter((d) => horasAusencia(d, null, globais) !== Infinity).length;
+  return (dias * (horasSemana / 5) * a.percentagem) / 100;
+}
+
+export type NivelCarga = "vazio" | "sub" | "ok" | "alerta" | "sobre";
+/** Limiares [Pressuposto]: <50% sub, 50-100% ok, 100-110% alerta, >110% sobre. */
+export function nivelCarga(procura: number, capacidade: number): NivelCarga {
+  if (capacidade <= 0) return procura > 0 ? "sobre" : "vazio";
+  const p = (procura / capacidade) * 100;
+  if (p > 110) return "sobre";
+  if (p > 100) return "alerta";
+  if (p >= 50) return "ok";
+  return "sub";
+}
+
+export function competencias(txt: string | null): string[] {
+  return (txt ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+}

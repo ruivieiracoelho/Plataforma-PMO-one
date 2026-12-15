@@ -26,6 +26,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           <NavLink href="/projetos">Projetos</NavLink>
           <NavLink href="/portfolios">Portfolios e programas</NavLink>
           <NavLink href="/priorizacao">Priorização</NavLink>
+          {u.papelGlobal !== "leitor" && <NavLink href="/capacidade">Capacidade</NavLink>}
           <NavLink href="/intake">Pedidos de projeto</NavLink>
           <NavLink href="/relatorio">Relatório Steering</NavLink>
           <NavLink href="/licoes">Lições aprendidas</NavLink>

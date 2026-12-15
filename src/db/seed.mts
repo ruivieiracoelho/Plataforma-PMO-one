@@ -72,7 +72,7 @@ async function main() {
   if (!exemplo) return;
 
   const [{ np }] = await db.select({ np: sql<number>`count(*)::int` }).from(schema.projetos);
-  if (np > 0) { console.log("Já existem projetos; dados de exemplo não inseridos."); return; }
+  if (np > 0) { console.log("Já existem projetos; dados de exemplo não inseridos."); await exemploCapacidade(); return; }
 
   const pw = await hashPalavraPasse("Exemplo.2026!");
   const pessoas = [
@@ -138,8 +138,50 @@ async function main() {
       { projetoId: p.id, descricao: "Qualidade dos dados a migrar", probabilidade: 3, impacto: 5, mitigacao: "Limpeza de dados antecipada", responsavel: "Owner" },
     ]);
   }
+  await exemploCapacidade();
   console.log("Dados de exemplo criados. Utilizadores: pmo, ana, bruno, carla, diretor, leitor · palavra-passe: Exemplo.2026!");
 }
 
 await main();
 process.exit(0);
+
+/** Dados de exemplo de capacidade (V4): só se ainda não houver recursos. */
+async function exemploCapacidade() {
+  const [{ nr }] = await db.select({ nr: sql<number>`count(*)::int` }).from(schema.recursos);
+  if (nr > 0) return;
+  const us = await db.select().from(schema.utilizadores);
+  const uid = (l: string) => us.find((x) => x.login === l)?.id ?? null;
+  const [ti] = await db.insert(schema.equipas).values({ nome: "Sistemas de Informação", responsavelId: uid("ana") }).returning();
+  const [neg] = await db.insert(schema.equipas).values({ nome: "Operações", responsavelId: uid("carla") }).returning();
+  const defs = [
+    { nome: "Ana Ribeiro", perfil: "Gestor de Projeto", equipaId: ti.id, utilizadorId: uid("ana"), competencias: "Gestão de projeto, SAP", percentProjetos: 100 },
+    { nome: "Bruno Costa", perfil: "Gestor de Projeto", equipaId: ti.id, utilizadorId: uid("bruno"), competencias: "Gestão de projeto, Faturação", percentProjetos: 100 },
+    { nome: "Rita Almeida", perfil: "Analista SAP", equipaId: ti.id, utilizadorId: null, competencias: "SAP FI, SAP SD", percentProjetos: 80 },
+    { nome: "Pedro Nunes", perfil: "Analista SAP", equipaId: ti.id, utilizadorId: null, competencias: "SAP MM", percentProjetos: 60 },
+    { nome: "Sofia Matos", perfil: "Programador", equipaId: ti.id, utilizadorId: null, competencias: "Java, Integração", percentProjetos: 100 },
+    { nome: "Tiago Reis", perfil: "Key User", equipaId: neg.id, utilizadorId: null, competencias: "Faturação, Testes de aceitação", percentProjetos: 30 },
+    { nome: "Consultor Externo SAP", perfil: "Analista SAP", equipaId: null, utilizadorId: null, competencias: "SAP FI", percentProjetos: 100, externo: true },
+  ];
+  const r: Record<string, string> = {};
+  for (const d of defs) { const [x] = await db.insert(schema.recursos).values(d).returning(); r[d.nome] = x.id; }
+  await db.insert(schema.ausencias).values([
+    { recursoId: null, tipo: "feriado", inicio: "2026-12-25", fim: "2026-12-25", descricao: "Natal" },
+    { recursoId: null, tipo: "feriado", inicio: "2027-01-01", fim: "2027-01-01", descricao: "Ano Novo" },
+    { recursoId: r["Rita Almeida"], tipo: "ferias", inicio: "2026-12-21", fim: "2027-01-01", descricao: "Férias de Natal" },
+    { recursoId: r["Tiago Reis"], tipo: "bau", inicio: "2027-01-01", fim: "2027-01-31", horasDia: "2", descricao: "Fecho de ano" },
+  ]);
+  const ps = await db.select().from(schema.projetos);
+  const pid = (n: string) => ps.find((p) => p.nome === n)?.id;
+  const sap = pid("Migração SAP S/4HANA"), fat = pid("Integração Faturação Eletrónica");
+  const al = [
+    sap && { projetoId: sap, fase: "EXECUTE" as const, recursoId: r["Rita Almeida"], perfil: "Analista SAP", inicio: "2026-11-02", fim: "2027-06-30", percentagem: 70 },
+    sap && { projetoId: sap, fase: "EXECUTE" as const, recursoId: r["Pedro Nunes"], perfil: "Analista SAP", inicio: "2026-11-02", fim: "2027-06-30", percentagem: 60 },
+    sap && { projetoId: sap, fase: "EXECUTE" as const, recursoId: r["Ana Ribeiro"], perfil: "Gestor de Projeto", inicio: "2026-03-02", fim: "2027-09-30", percentagem: 60 },
+    sap && { projetoId: sap, fase: "DELIVER" as const, recursoId: null, perfil: "Key User", inicio: "2027-01-11", fim: "2027-03-31", percentagem: 50, nota: "Testes de aceitação" },
+    fat && { projetoId: fat, fase: "PLAN" as const, recursoId: r["Rita Almeida"], perfil: "Analista SAP", inicio: "2026-12-01", fim: "2027-02-28", percentagem: 40 },
+    fat && { projetoId: fat, fase: "PLAN" as const, recursoId: r["Bruno Costa"], perfil: "Gestor de Projeto", inicio: "2026-09-01", fim: "2027-04-30", percentagem: 50 },
+    fat && { projetoId: fat, fase: "EXECUTE" as const, recursoId: null, perfil: "Programador", inicio: "2027-01-04", fim: "2027-04-30", percentagem: 100 },
+  ].filter(Boolean) as (typeof schema.alocacoes.$inferInsert)[];
+  if (al.length) await db.insert(schema.alocacoes).values(al);
+  console.log("Dados de exemplo de capacidade criados.");
+}
