@@ -35,7 +35,7 @@ export default async function PaginaProjetos({ searchParams }: PageProps<"/proje
   const criar = u.papelGlobal === "admin" || u.papelGlobal === "pmo";
   return (
     <div className="space-y-4">
-      <Titulo sub={`${lista.length} projeto(s)`} acoes={criar && <LinkBotao href="/projetos/novo">Novo projeto</LinkBotao>}>Projetos</Titulo>
+      <Titulo sub={`${lista.length} projeto(s)`} acoes={<><LinkBotao variante="secundario" href="/exportar/projetos" prefetch={false}>Exportar projetos</LinkBotao><LinkBotao variante="secundario" href="/exportar/riscos" prefetch={false}>Exportar riscos</LinkBotao><LinkBotao variante="secundario" href="/exportar/registos" prefetch={false}>Exportar ações</LinkBotao>{criar && <LinkBotao href="/projetos/novo">Novo projeto</LinkBotao>}</>}>Projetos</Titulo>
       <Cartao>
         <form className="mb-3 flex flex-wrap items-end gap-2 text-sm">
           <Selecao name="portfolio" defaultValue={f("portfolio") ?? ""} className="w-auto" aria-label="Portfolio">

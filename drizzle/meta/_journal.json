@@ -29,6 +29,13 @@
       "when": 1797377576559,
       "tag": "0003_v4_capacidade",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797377870927,
+      "tag": "0004_v4_atividades",
+      "breakpoints": true
     }
   ]
 }

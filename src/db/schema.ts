@@ -538,3 +538,21 @@ export const alocacoes = pgTable("alocacoes", {
   nota: text("nota"),
   ...auditoria,
 }, (t) => [index("alocacoes_projeto_idx").on(t.projetoId), index("alocacoes_recurso_idx").on(t.recursoId)]);
+
+// ---------- V4 · Atividades do projeto (levantamento, reuniões, testes, formação, hypercare) ----------
+export const tipoAtividade = pgEnum("tipo_atividade", ["levantamento", "reuniao", "teste", "formacao", "hypercare"]);
+export const estadoAtividade = pgEnum("estado_atividade", ["planeado", "em_curso", "concluido", "falhado"]);
+export const atividades = pgTable("atividades", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  tipo: tipoAtividade("tipo").notNull(),
+  subtipo: text("subtipo"), // ex.: workshop, entrevista; incidência; caso de teste
+  titulo: text("titulo").notNull(),
+  data: date("data"),
+  dataFim: date("data_fim"),
+  participantes: text("participantes"), // público-alvo, key users, participantes
+  responsavel: text("responsavel"),
+  estado: estadoAtividade("estado").notNull().default("planeado"),
+  resultado: text("resultado"),
+  ...auditoria,
+}, (t) => [index("atividades_projeto_idx").on(t.projetoId, t.tipo)]);

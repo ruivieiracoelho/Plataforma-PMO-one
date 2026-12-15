@@ -168,3 +168,43 @@ export async function atualizarAlocacao(fd: FormData) {
     return "Alocação atualizada.";
   });
 }
+
+// ---------- Atividades (levantamento, reuniões, testes, formação, hypercare) ----------
+const TIPOS_ATIV = ["levantamento", "reuniao", "teste", "formacao", "hypercare"] as const;
+const ESTADOS_ATIV = ["planeado", "em_curso", "concluido", "falhado"] as const;
+export async function adicionarAtividade(fd: FormData) {
+  const id = texto(fd, "projetoId");
+  await executar(`/projetos/${id}/operacao`, async () => {
+    const c = await contextoProjetoAcao(id, "editar_projeto");
+    const tipo = texto(fd, "tipo") as (typeof TIPOS_ATIV)[number];
+    if (!TIPOS_ATIV.includes(tipo)) throw new ErroValidacao("Tipo inválido.");
+    const data = textoOuNull(fd, "data"), dataFim = textoOuNull(fd, "dataFim");
+    if ((data && !ISO.test(data)) || (dataFim && !ISO.test(dataFim))) throw new ErroValidacao("Data inválida.");
+    if (data && dataFim && dataFim < data) throw new ErroValidacao("A data de fim é anterior à de início.");
+    const [a] = await db.insert(schema.atividades).values({
+      projetoId: id, tipo, subtipo: textoOuNull(fd, "subtipo"), titulo: obrigatorio(fd, "titulo", "Título"), data, dataFim,
+      participantes: textoOuNull(fd, "participantes"), responsavel: textoOuNull(fd, "responsavel"),
+    }).returning();
+    await auditar(db, c.u, { entidade: "atividade", entidadeId: a.id, projetoId: id, acao: "criar", depois: a });
+    return "Registo adicionado.";
+  });
+}
+export async function atualizarAtividade(fd: FormData) {
+  const id = texto(fd, "projetoId");
+  await executar(`/projetos/${id}/operacao`, async () => {
+    const c = await contextoProjetoAcao(id, "editar_projeto");
+    const aid = texto(fd, "id");
+    const onde = and(eq(schema.atividades.id, aid), eq(schema.atividades.projetoId, id));
+    if (fd.get("eliminar") === "1") {
+      await db.delete(schema.atividades).where(onde);
+      await auditar(db, c.u, { entidade: "atividade", entidadeId: aid, projetoId: id, acao: "eliminar" });
+      return "Registo eliminado.";
+    }
+    const estado = texto(fd, "estado") as (typeof ESTADOS_ATIV)[number];
+    if (!ESTADOS_ATIV.includes(estado)) throw new ErroValidacao("Estado inválido.");
+    const novo = { estado, resultado: textoOuNull(fd, "resultado"), atualizadoEm: new Date() };
+    await db.update(schema.atividades).set(novo).where(onde);
+    await auditar(db, c.u, { entidade: "atividade", entidadeId: aid, projetoId: id, acao: "alterar", depois: novo });
+    return "Registo atualizado.";
+  });
+}
