@@ -131,6 +131,31 @@ async function verificar(chave: string, projetoId: string): Promise<{ ok: boolea
         .where(and(eq(schema.changeRequests.projetoId, projetoId), inArray(schema.changeRequests.estado, ["registado", "em_analise"])));
       return { ok: r.n === 0, detalhe: r.n ? `${r.n} por decidir` : undefined };
     }
+    case "orcamento": {
+      const [o] = await db.select().from(schema.orcamentos).where(eq(schema.orcamentos.projetoId, projetoId));
+      return { ok: !!o?.aprovado, detalhe: o?.aprovado ? undefined : "Orçamento por aprovar (Finanças)" };
+    }
+    case "deliverables": {
+      const ds = await db.select({ aceite: schema.deliverables.aceite }).from(schema.deliverables).where(eq(schema.deliverables.projetoId, projetoId));
+      const falta = ds.filter((d) => !d.aceite).length;
+      return { ok: ds.length > 0 && falta === 0, detalhe: ds.length === 0 ? "Sem deliverables" : falta ? `${falta} por aceitar` : undefined };
+    }
+    case "signoff": {
+      const [e] = await db.select().from(schema.encerramentos).where(eq(schema.encerramentos.projetoId, projetoId));
+      return { ok: !!e?.signoffEm, detalhe: e?.signoffEm ? undefined : "Aguarda sign-off do Owner" };
+    }
+    case "retro": {
+      const [e] = await db.select().from(schema.encerramentos).where(eq(schema.encerramentos.projetoId, projetoId));
+      return { ok: !!e?.retroGeral?.trim(), detalhe: e?.retroGeral?.trim() ? undefined : "Retrospetiva por preencher" };
+    }
+    case "handover": {
+      const [e] = await db.select().from(schema.encerramentos).where(eq(schema.encerramentos.projetoId, projetoId));
+      return { ok: !!e?.handover?.trim(), detalhe: e?.handover?.trim() ? undefined : "Handover por preencher" };
+    }
+    case "licoes": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.licoesAprendidas).where(eq(schema.licoesAprendidas.projetoId, projetoId));
+      return { ok: r.n > 0, detalhe: r.n ? `${r.n} registada(s)` : "Sem lições" };
+    }
     default:
       return null;
   }

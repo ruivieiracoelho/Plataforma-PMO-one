@@ -12,7 +12,7 @@ import {
   FASES, type Fase, faseSeguinte, resultadoGate, podeAtribuirLetra, NOMES_GATE, type LetraRaci, type Decisao,
 } from "@/lib/dominio";
 
-const CHAVES_AUTO = ["charter", "stakeholders", "equipa", "raci", "pds", "drn", "beneficios", "wbs", "baseline", "comunicacao", "cr"];
+const CHAVES_AUTO = ["charter", "stakeholders", "equipa", "raci", "pds", "drn", "beneficios", "wbs", "baseline", "comunicacao", "cr", "orcamento", "deliverables", "signoff", "retro", "handover", "licoes"];
 const hoje = () => new Date().toISOString().slice(0, 10);
 const rota = (id: string, sub = "") => `/projetos/${id}${sub ? "/" + sub : ""}`;
 const enumOu = <T extends string>(v: string, ops: readonly T[], msg: string): T => {

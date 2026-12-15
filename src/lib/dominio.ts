@@ -232,3 +232,9 @@ export function euros(v: number | string | null | undefined): string {
 }
 
 export const dataISO = (d: Date) => d.toISOString().slice(0, 10);
+
+export const NOMES_TIPO_DOC: Record<string, string> = {
+  CHR: "Project Charter", DRN: "Documento de Requisitos de Negócio", RFP: "Caderno de Encargos / RFP", PRP: "Proposta de fornecedor",
+  PLN: "Plano / calendário", KOF: "Kick-off", PDS: "Ponto de situação", ATA: "Ata de reunião", CR: "Change request",
+  TST: "Plano / relatório de testes", FRM: "Formação", ACE: "Auto de aceitação", FCH: "Relatório de fecho", OUT: "Outro",
+};

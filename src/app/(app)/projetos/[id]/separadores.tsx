@@ -6,11 +6,13 @@ const ABAS = [
   ["", "Visão geral"], ["ciclo", "Ciclo de vida e gates"], ["charter", "Charter"], ["stakeholders", "Stakeholders"],
   ["equipa", "Equipa"], ["raci", "RACI"], ["drn", "DRN e requisitos"], ["beneficios", "Benefícios e alinhamento"],
   ["plano", "WBS e plano"], ["pds", "PDS"], ["riscos", "Riscos"], ["registos", "Issues, decisões e ações"], ["alteracoes", "Change requests"],
+  ["financas", "Finanças"], ["fecho", "Entrega e fecho"], ["documentos", "Documentos e dependências"],
 ] as const;
 
-export default function Separadores({ id, historico }: { id: string; historico: boolean }) {
+export default function Separadores({ id, historico, financas }: { id: string; historico: boolean; financas: boolean }) {
   const p = usePathname();
-  const abas = historico ? [...ABAS, ["historico", "Histórico"] as const] : ABAS;
+  const base = financas ? ABAS : ABAS.filter(([s]) => s !== "financas");
+  const abas = historico ? [...base, ["historico", "Histórico"] as const] : base;
   return (
     <nav className="nao-imprimir flex flex-wrap gap-1 border-b border-slate-200 text-sm">
       {abas.map(([seg, nome]) => {
