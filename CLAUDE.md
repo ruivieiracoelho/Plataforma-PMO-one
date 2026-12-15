@@ -51,3 +51,10 @@ Next.js (App Router) + TypeScript, Tailwind + shadcn/ui, PostgreSQL com Drizzle 
 - Em produção (Vercel), `npm run build` aplica migrações e cria o Administrador se não existir (`SEED_ADMIN_PASSWORD`).
 
 @AGENTS.md
+
+## Estado da construção (2026-12-15)
+- Feito: V0 a V5 (`docs/08-roadmap.md`), com qualidade de protótipo funcional. Testes unitários em `src/lib/*.test.ts`; testes ponta a ponta foram feitos manualmente com Playwright e não estão no repositório.
+- Fora: interface em inglês (E7, Could), PowerPoint (W), e-mail e integrações (W, decisão do Rui).
+- Limiares assumidos `[Pressuposto]`: carga <50% sub, 50-100% ok, 100-110% alerta, >110% sobre; perfil genérico = 40 h/semana; score de RFP OOTB 3 / Configuração 2 / Customização 1 / 3rd party 1, mandatórios a dobrar.
+- Produção: Vercel `plataforma-pmo-one` (fra1), Supabase. O build corre migrações e seed (só o admin; sem dados de exemplo).
+- Modelos de projeto: as alocações por perfil só são criadas se o projeto novo tiver datas de início e fim (as fases herdam-nas).
