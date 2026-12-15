@@ -41,6 +41,7 @@ export default async function Capacidade({ searchParams }: PageProps<"/capacidad
       <Titulo sub="Procura (alocações dos projetos ativos) face à capacidade disponível para projetos, descontando férias, feriados, BAU e formação."
         acoes={<>
           <LinkBotao variante="secundario" href={`/capacidade/exportar?${qs}`} prefetch={false}>Exportar CSV</LinkBotao>
+          <LinkBotao variante="secundario" href="/capacidade/janelas">Janelas críticas</LinkBotao>
           {gestao && <LinkBotao variante="secundario" href="/capacidade/recursos">Recursos e equipas</LinkBotao>}
         </>}>
         Capacidade

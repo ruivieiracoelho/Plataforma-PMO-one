@@ -6,13 +6,17 @@ import { FASES, HORAS_SEMANA_PADRAO, diasUteis } from "@/lib/dominio";
 import { Botao, Campo, Cartao, Entrada, Selecao, Tabela, dataPT } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
 import { adicionarAlocacao, atualizarAlocacao } from "@/app/acoes/capacidade";
+import { pedirReserva } from "@/app/acoes/avancado";
+import { Etiqueta } from "@/components/ui";
 
 export default async function Alocacoes({ params, searchParams }: PageProps<"/projetos/[id]/alocacoes">) {
   const { id } = await params;
   const c = await contextoProjetoPagina(id);
-  const [alocs, recursos] = await Promise.all([
+  const [alocs, recursos, equipas, reservas] = await Promise.all([
     db.select().from(schema.alocacoes).where(eq(schema.alocacoes.projetoId, id)).orderBy(asc(schema.alocacoes.inicio)),
     db.select().from(schema.recursos).where(eq(schema.recursos.ativo, true)).orderBy(asc(schema.recursos.perfil), asc(schema.recursos.nome)),
+    db.select().from(schema.equipas).orderBy(asc(schema.equipas.nome)),
+    db.select().from(schema.reservas).where(eq(schema.reservas.projetoId, id)).orderBy(asc(schema.reservas.inicio)),
   ]);
   const todos = alocs.some((a) => a.recursoId && !recursos.some((r) => r.id === a.recursoId))
     ? await db.select().from(schema.recursos) : recursos;
@@ -71,6 +75,30 @@ export default async function Alocacoes({ params, searchParams }: PageProps<"/pr
             <Campo rotulo="Até"><Entrada type="date" name="fim" /></Campo>
             <Campo rotulo="Nota"><Entrada name="nota" placeholder="ex.: testes de aceitação" /></Campo>
             <div><Botao>Adicionar alocação</Botao></div>
+          </form>
+        )}
+      </Cartao>
+      <Cartao titulo="Janelas críticas" acoes={<Link href="/capacidade/janelas" className="text-sm underline">Todos os pedidos</Link>}>
+        <p className="mb-2 text-sm text-slate-600">Reserve uma equipa para um período crítico (ex.: testes de aceitação). O Responsável da equipa confirma ou recusa.</p>
+        <Tabela cabecalho={["Equipa / pessoa", "Período", "Motivo", "Estado"]} vazio={reservas.length === 0}>
+          {reservas.map((r) => (
+            <tr key={r.id}>
+              <td className="px-2 py-1.5">{equipas.find((e) => e.id === r.equipaId)?.nome}{r.recursoId && ` · ${rec(r.recursoId)?.nome ?? ""}`}</td>
+              <td className="px-2 py-1.5">{dataPT(r.inicio)} a {dataPT(r.fim)}</td>
+              <td className="px-2 py-1.5">{r.motivo}</td>
+              <td className="px-2 py-1.5"><Etiqueta cor={r.estado === "confirmada" ? "verde" : r.estado === "recusada" ? "vermelho" : "ambar"}>{r.estado}</Etiqueta>{r.comentario && <span className="text-xs text-slate-500"> {r.comentario}</span>}</td>
+            </tr>
+          ))}
+        </Tabela>
+        {edita && equipas.length > 0 && (
+          <form action={pedirReserva} className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-6 sm:items-end">
+            <input type="hidden" name="projetoId" value={id} />
+            <Campo rotulo="Equipa"><Selecao name="equipaId" required>{equipas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</Selecao></Campo>
+            <Campo rotulo="Pessoa (opcional)"><Selecao name="recursoId"><option value="">— equipa —</option>{recursos.filter((r) => r.equipaId).map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</Selecao></Campo>
+            <Campo rotulo="De"><Entrada type="date" name="inicio" required /></Campo>
+            <Campo rotulo="Até"><Entrada type="date" name="fim" required /></Campo>
+            <Campo rotulo="Motivo"><Entrada name="motivo" required placeholder="ex.: testes de aceitação" /></Campo>
+            <div><Botao>Pedir reserva</Botao></div>
           </form>
         )}
       </Cartao>

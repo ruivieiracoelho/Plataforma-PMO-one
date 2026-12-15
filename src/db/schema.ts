@@ -556,3 +556,38 @@ export const atividades = pgTable("atividades", {
   resultado: text("resultado"),
   ...auditoria,
 }, (t) => [index("atividades_projeto_idx").on(t.projetoId, t.tipo)]);
+
+// ---------- V5 · Cenários what-if ----------
+export const decisaoCenario = pgEnum("decisao_cenario", ["manter", "adiar", "cancelar"]);
+export const cenarios = pgTable("cenarios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  descricao: text("descricao"),
+  criadoPor: uuid("criado_por").references(() => utilizadores.id),
+  ...auditoria,
+});
+export const cenarioDecisoes = pgTable("cenario_decisoes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  cenarioId: uuid("cenario_id").notNull().references(() => cenarios.id, { onDelete: "cascade" }),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  decisao: decisaoCenario("decisao").notNull().default("manter"),
+  dias: integer("dias").notNull().default(0),
+}, (t) => [uniqueIndex("cenario_decisoes_uq").on(t.cenarioId, t.projetoId)]);
+
+// ---------- V5 · Reserva de janelas críticas ----------
+export const estadoReserva = pgEnum("estado_reserva", ["pendente", "confirmada", "recusada"]);
+export const reservas = pgTable("reservas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  equipaId: uuid("equipa_id").notNull().references(() => equipas.id),
+  recursoId: uuid("recurso_id").references(() => recursos.id),
+  inicio: date("inicio").notNull(),
+  fim: date("fim").notNull(),
+  motivo: text("motivo").notNull(), // ex.: testes de aceitação, fecho de mês
+  estado: estadoReserva("estado").notNull().default("pendente"),
+  pedidoPor: uuid("pedido_por").references(() => utilizadores.id),
+  decididoPor: uuid("decidido_por").references(() => utilizadores.id),
+  decididoEm: timestamp("decidido_em", { withTimezone: true }),
+  comentario: text("comentario"),
+  ...auditoria,
+});

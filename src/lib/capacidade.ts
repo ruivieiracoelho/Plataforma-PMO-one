@@ -21,7 +21,11 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>): F
   return { vista, gran, de, n, equipa: s("equipa"), competencia: s("competencia") };
 }
 
-export async function calcularHeatmap(f: Filtros, u: Utilizador) {
+export type Ajustes = Map<string, { cancelar: boolean; dias: number }>;
+const deslocar = (iso: string, dias: number) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
+
+/** Heatmap; com `ajustes` (what-if) aplica cancelamentos e adiamentos às alocações dos projetos. */
+export async function calcularHeatmap(f: Filtros, u: Utilizador, ajustes?: Ajustes) {
   const ps = periodos(f.de, f.n, f.gran);
   const ini = ps[0].inicio, fim = ps[ps.length - 1].fim;
   const [equipas, recursosTodos, aus, alocs] = await Promise.all([
@@ -31,8 +35,17 @@ export async function calcularHeatmap(f: Filtros, u: Utilizador) {
     db.select({
       a: schema.alocacoes, codigo: schema.projetos.codigo, nome: schema.projetos.nome, confidencial: schema.projetos.confidencial, estado: schema.projetos.estado,
     }).from(schema.alocacoes).innerJoin(schema.projetos, eq(schema.alocacoes.projetoId, schema.projetos.id))
-      .where(and(lte(schema.alocacoes.inicio, fim), gte(schema.alocacoes.fim, ini), eq(schema.projetos.arquivado, false))),
-  ]);
+      .where(ajustes ? eq(schema.projetos.arquivado, false) : and(lte(schema.alocacoes.inicio, fim), gte(schema.alocacoes.fim, ini), eq(schema.projetos.arquivado, false))),
+  ]).then(([e, r, au, al]) => {
+    if (!ajustes) return [e, r, au, al] as const;
+    const al2 = al.flatMap((x) => {
+      const aj = ajustes.get(x.a.projetoId);
+      if (aj?.cancelar) return [];
+      if (!aj?.dias) return [x];
+      return [{ ...x, a: { ...x.a, inicio: deslocar(x.a.inicio, aj.dias), fim: deslocar(x.a.fim, aj.dias) } }];
+    }).filter((x) => x.a.inicio <= fim && x.a.fim >= ini);
+    return [e, r, au, al2] as const;
+  });
   // Projetos cancelados, suspensos ou encerrados não geram procura.
   const ativas = alocs.filter((x) => x.estado === "ativo" || x.estado === "rascunho");
   const recursos = recursosTodos.filter((r) =>
