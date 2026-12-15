@@ -104,6 +104,33 @@ async function verificar(chave: string, projetoId: string): Promise<{ ok: boolea
         .where(and(eq(schema.pds.projetoId, projetoId), eq(schema.pds.submetido, true)));
       return { ok: r.n > 0, detalhe: r.n > 0 ? `${r.n} submetido(s)` : "Nenhum PDS submetido" };
     }
+    case "drn": {
+      const [d] = await db.select().from(schema.drns).where(eq(schema.drns.projetoId, projetoId));
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.requisitos).where(eq(schema.requisitos.projetoId, projetoId));
+      const ok = !!(d?.visaoGlobal?.trim() && d?.inclusoes?.trim()) && r.n > 0;
+      return { ok, detalhe: ok ? `${r.n} requisito(s)` : "Visão global, inclusões e pelo menos um requisito" };
+    }
+    case "beneficios": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.beneficios).where(eq(schema.beneficios.projetoId, projetoId));
+      return { ok: r.n > 0, detalhe: r.n > 0 ? `${r.n} benefício(s)` : "Sem benefícios registados" };
+    }
+    case "wbs": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.tarefas).where(eq(schema.tarefas.projetoId, projetoId));
+      return { ok: r.n > 0, detalhe: r.n > 0 ? `${r.n} tarefa(s)` : "WBS vazia" };
+    }
+    case "baseline": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.baselines).where(eq(schema.baselines.projetoId, projetoId));
+      return { ok: r.n > 0, detalhe: r.n > 0 ? undefined : "Sem baseline guardada" };
+    }
+    case "comunicacao": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.planoComunicacao).where(eq(schema.planoComunicacao.projetoId, projetoId));
+      return { ok: r.n > 0, detalhe: r.n > 0 ? undefined : "Plano de comunicação vazio" };
+    }
+    case "cr": {
+      const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.changeRequests)
+        .where(and(eq(schema.changeRequests.projetoId, projetoId), inArray(schema.changeRequests.estado, ["registado", "em_analise"])));
+      return { ok: r.n === 0, detalhe: r.n ? `${r.n} por decidir` : undefined };
+    }
     default:
       return null;
   }

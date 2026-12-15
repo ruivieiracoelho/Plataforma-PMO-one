@@ -25,6 +25,8 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           <NavLink href="/roadmap">Roadmap</NavLink>
           <NavLink href="/projetos">Projetos</NavLink>
           <NavLink href="/portfolios">Portfolios e programas</NavLink>
+          <NavLink href="/priorizacao">Priorização</NavLink>
+          <NavLink href="/intake">Pedidos de projeto</NavLink>
           <NavLink href="/acoes">As minhas ações</NavLink>
           <NavLink href="/notificacoes">Notificações{n > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{n}</span>}</NavLink>
           {gestao && <p className="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Gestão</p>}

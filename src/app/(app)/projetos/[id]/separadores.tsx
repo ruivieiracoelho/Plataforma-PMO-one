@@ -3,8 +3,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ABAS = [
-  ["", "Visão geral"], ["ciclo", "Ciclo de vida e gates"], ["charter", "Project Charter"], ["stakeholders", "Stakeholders"],
-  ["equipa", "Equipa"], ["raci", "RACI"], ["pds", "PDS"], ["riscos", "Riscos"], ["registos", "Issues, decisões e ações"],
+  ["", "Visão geral"], ["ciclo", "Ciclo de vida e gates"], ["charter", "Charter"], ["stakeholders", "Stakeholders"],
+  ["equipa", "Equipa"], ["raci", "RACI"], ["drn", "DRN e requisitos"], ["beneficios", "Benefícios e alinhamento"],
+  ["plano", "WBS e plano"], ["pds", "PDS"], ["riscos", "Riscos"], ["registos", "Issues, decisões e ações"], ["alteracoes", "Change requests"],
 ] as const;
 
 export default function Separadores({ id, historico }: { id: string; historico: boolean }) {

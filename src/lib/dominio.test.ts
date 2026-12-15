@@ -101,3 +101,33 @@ describe("roadmap", () => {
     for (let i = 1; i < 5; i++) expect(d[i].inicio > d[i - 1].fim).toBe(true);
   });
 });
+
+import { roi, totaisFinanceiros, scorePonderado, desvioDias, proximoCodigoWbs, compararWbs } from "./dominio";
+describe("finanças e scoring", () => {
+  it("ROI", () => {
+    expect(roi(100_000, 3, 200_000)).toBeCloseTo(0.5);
+    expect(roi(1, 1, 0)).toBeNull();
+  });
+  it("totais e desvio", () => {
+    const t = totaisFinanceiros([
+      { natureza: "capex", orcado: "1000", real: "200", previsao: "1100" },
+      { natureza: "opex", orcado: 500, real: 0, previsao: 500 },
+    ]);
+    expect(t).toMatchObject({ orcado: 1500, real: 200, previsao: 1600, capex: 1000, opex: 500, desvio: 100 });
+  });
+  it("score ponderado", () => {
+    const c = [{ id: "a", peso: 60 }, { id: "b", peso: 40 }];
+    expect(scorePonderado(c, { a: 5, b: 5 })).toBe(100);
+    expect(scorePonderado(c, { a: 5 })).toBe(60);
+    expect(scorePonderado([], {})).toBe(0);
+  });
+  it("desvio de prazo", () => {
+    expect(desvioDias("2027-01-11", "2027-01-01")).toBe(10);
+    expect(desvioDias(null, "2027-01-01")).toBeNull();
+  });
+  it("códigos WBS", () => {
+    expect(proximoCodigoWbs(null, ["1", "2"])).toBe("3");
+    expect(proximoCodigoWbs("1.2", ["1.2.1", "1.2.3"])).toBe("1.2.4");
+    expect(["1.10", "1.2", "2", "1"].sort(compararWbs)).toEqual(["1", "1.2", "1.10", "2"]);
+  });
+});

@@ -178,3 +178,57 @@ export function distribuirFases(inicio: string, fim: string): { tipo: Fase; inic
     fim: iso(i === FASES.length - 1 ? b : a + Math.round(passo * (i + 1) / 86_400_000) * 86_400_000 - 86_400_000),
   }));
 }
+
+// ---------- Finanças, benefícios e scoring (V2/V3) ----------
+const n = (v: string | number | null | undefined) => (v == null || v === "" ? 0 : Number(v));
+
+/** ROI = (benefícios quantitativos financeiros no horizonte − custo total) / custo total. null se custo = 0. */
+export function roi(beneficioAnual: number, horizonteAnos: number, custoTotal: number): number | null {
+  if (custoTotal <= 0) return null;
+  return (beneficioAnual * horizonteAnos - custoTotal) / custoTotal;
+}
+
+export interface LinhaFin { natureza: string; orcado: string | number; real: string | number; previsao: string | number }
+export function totaisFinanceiros(linhas: LinhaFin[]) {
+  const t = { orcado: 0, real: 0, previsao: 0, capex: 0, opex: 0 };
+  for (const l of linhas) {
+    t.orcado += n(l.orcado); t.real += n(l.real); t.previsao += n(l.previsao);
+    if (l.natureza === "capex") t.capex += n(l.orcado); else t.opex += n(l.orcado);
+  }
+  return { ...t, desvio: t.previsao - t.orcado, desvioPct: t.orcado ? (t.previsao - t.orcado) / t.orcado : null };
+}
+
+/** Score ponderado 0–100: Σ(valor/5 × peso) / Σpesos × 100. Critérios sem valor contam 0. */
+export function scorePonderado(criterios: { id: string; peso: number }[], valores: Record<string, number>): number {
+  const somaPesos = criterios.reduce((a, c) => a + c.peso, 0);
+  if (!somaPesos) return 0;
+  const s = criterios.reduce((a, c) => a + ((valores[c.id] ?? 0) / 5) * c.peso, 0);
+  return Math.round((s / somaPesos) * 1000) / 10;
+}
+
+/** Desvio de prazo em dias entre fim atual previsto e fim na baseline (positivo = atraso). */
+export function desvioDias(fimAtual: string | null, fimBaseline: string | null): number | null {
+  if (!fimAtual || !fimBaseline) return null;
+  return Math.round((Date.parse(fimAtual) - Date.parse(fimBaseline)) / 86_400_000);
+}
+
+/** Próximo código WBS: filho de "1.2" com irmãos ["1.2.1","1.2.3"] → "1.2.4". Raiz sem pai: "N". */
+export function proximoCodigoWbs(codigoPai: string | null, irmaos: string[]): string {
+  const ultimos = irmaos.map((c) => Number(c.split(".").at(-1))).filter((x) => Number.isFinite(x));
+  const prox = (ultimos.length ? Math.max(...ultimos) : 0) + 1;
+  return codigoPai ? `${codigoPai}.${prox}` : String(prox);
+}
+
+export function compararWbs(a: string, b: string): number {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] ?? -1) !== (y[i] ?? -1)) return (x[i] ?? -1) - (y[i] ?? -1);
+  }
+  return 0;
+}
+
+export function euros(v: number | string | null | undefined): string {
+  return n(v).toLocaleString("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+}
+
+export const dataISO = (d: Date) => d.toISOString().slice(0, 10);

@@ -12,6 +12,7 @@ import {
   FASES, type Fase, faseSeguinte, resultadoGate, podeAtribuirLetra, NOMES_GATE, type LetraRaci, type Decisao,
 } from "@/lib/dominio";
 
+const CHAVES_AUTO = ["charter", "stakeholders", "equipa", "raci", "pds", "drn", "beneficios", "wbs", "baseline", "comunicacao", "cr"];
 const hoje = () => new Date().toISOString().slice(0, 10);
 const rota = (id: string, sub = "") => `/projetos/${id}${sub ? "/" + sub : ""}`;
 const enumOu = <T extends string>(v: string, ops: readonly T[], msg: string): T => {
@@ -249,7 +250,7 @@ export async function marcarItemChecklist(fd: FormData) {
       .from(schema.itensChecklist).innerJoin(schema.fases, eq(schema.itensChecklist.faseId, schema.fases.id))
       .where(eq(schema.itensChecklist.id, itemId));
     if (!item || item.projetoId !== id) throw new ErroValidacao("Item não encontrado.");
-    if (item.i.chave && ["charter", "stakeholders", "equipa", "raci", "pds"].includes(item.i.chave)) throw new ErroValidacao("Este item é verificado automaticamente.");
+    if (item.i.chave && CHAVES_AUTO.includes(item.i.chave)) throw new ErroValidacao("Este item é verificado automaticamente.");
     await db.update(schema.itensChecklist).set({ completoManual: completo, completadoPor: completo ? c.u.id : null, atualizadoEm: new Date() }).where(eq(schema.itensChecklist.id, itemId));
     await auditar(db, c.u, { entidade: "checklist", entidadeId: itemId, projetoId: id, acao: completo ? "completar" : "reabrir", depois: { descricao: item.i.descricao } });
   });

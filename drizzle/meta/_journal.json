@@ -15,6 +15,13 @@
       "when": 1797369029935,
       "tag": "0001_gate_ronda",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797369670153,
+      "tag": "0002_v2_v3",
+      "breakpoints": true
     }
   ]
 }

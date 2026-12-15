@@ -15,17 +15,17 @@ const CHECKLIST: { fase: (typeof FASES)[number]; chave?: string; descricao: stri
   { fase: "START", chave: "stakeholders", descricao: "Registo de stakeholders", obrigatorio: true },
   { fase: "START", chave: "equipa", descricao: "Equipa com Gestor, Owner e Sponsor", obrigatorio: true },
   { fase: "START", chave: "raci", descricao: "Matriz RACI válida (um Accountable por atividade)", obrigatorio: true },
-  { fase: "START", descricao: "DRN com âmbito e requisitos", obrigatorio: true },
-  { fase: "START", descricao: "Análise de benefícios e viabilidade (ROI)", obrigatorio: true },
+  { fase: "START", chave: "drn", descricao: "DRN com âmbito e requisitos", obrigatorio: true },
+  { fase: "START", chave: "beneficios", descricao: "Análise de benefícios e viabilidade (ROI)", obrigatorio: true },
   { fase: "START", descricao: "Impactos positivos e negativos", obrigatorio: false },
-  { fase: "PLAN", descricao: "WBS com pacotes de trabalho", obrigatorio: true },
-  { fase: "PLAN", descricao: "Calendário guardado como baseline", obrigatorio: true },
+  { fase: "PLAN", chave: "wbs", descricao: "WBS com pacotes de trabalho", obrigatorio: true },
+  { fase: "PLAN", chave: "baseline", descricao: "Calendário guardado como baseline", obrigatorio: true },
   { fase: "PLAN", descricao: "Estimativa total e orçamento aprovado", obrigatorio: true },
-  { fase: "PLAN", descricao: "Plano de comunicação", obrigatorio: true },
+  { fase: "PLAN", chave: "comunicacao", descricao: "Plano de comunicação", obrigatorio: true },
   { fase: "PLAN", descricao: "Procurement concluído", obrigatorio: false },
   { fase: "PLAN", descricao: "Kick-off realizado", obrigatorio: false },
   { fase: "EXECUTE", chave: "pds", descricao: "Pelo menos um PDS submetido", obrigatorio: true },
-  { fase: "EXECUTE", descricao: "Change requests decididos", obrigatorio: true },
+  { fase: "EXECUTE", chave: "cr", descricao: "Change requests decididos", obrigatorio: true },
   { fase: "EXECUTE", descricao: "Riscos revistos", obrigatorio: true },
   { fase: "EXECUTE", descricao: "Testes de aceitação concluídos", obrigatorio: false },
   { fase: "DELIVER", descricao: "Deliverables aceites", obrigatorio: true },
@@ -43,6 +43,18 @@ async function main() {
   if (n === 0) {
     await db.insert(schema.modeloChecklist).values(CHECKLIST.map((c, i) => ({ ...c, chave: c.chave ?? null, ordem: i })));
     console.log("Checklists configuradas.");
+  }
+
+  // Chaves de verificação automática (instalações antigas)
+  for (const c of CHECKLIST.filter((x) => x.chave)) {
+    await db.update(schema.modeloChecklist).set({ chave: c.chave! }).where(eq(schema.modeloChecklist.descricao, c.descricao));
+    await db.update(schema.itensChecklist).set({ chave: c.chave! }).where(eq(schema.itensChecklist.descricao, c.descricao));
+  }
+  const [{ nc }] = await db.select({ nc: sql<number>`count(*)::int` }).from(schema.criteriosScoring);
+  if (nc === 0) {
+    const crit: [string, number][] = [["Valor estratégico", 25], ["Benefício", 20], ["ROI", 15], ["Risco (inverso)", 15], ["Urgência", 15], ["Obrigatoriedade regulatória", 10]];
+    await db.insert(schema.criteriosScoring).values(crit.map(([nome, peso], i) => ({ nome, peso, ordem: i })));
+    console.log("Critérios de scoring por defeito criados.");
   }
 
   let [admin] = await db.select().from(schema.utilizadores).where(eq(schema.utilizadores.login, "admin"));

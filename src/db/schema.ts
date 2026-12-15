@@ -5,6 +5,7 @@ import {
   timestamp,
   boolean,
   integer,
+  numeric,
   date,
   jsonb,
   pgEnum,
@@ -261,3 +262,228 @@ export const sequencias = pgTable("sequencias", {
   valor: integer("valor").notNull(),
 });
 
+
+// =================== V2 ===================
+export const estadoIntake = pgEnum("estado_intake", ["submetido", "em_triagem", "aceite", "rejeitado"]);
+
+export const pedidosIntake = pgTable("pedidos_intake", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  titulo: text("titulo").notNull(),
+  problema: text("problema").notNull(),
+  objetivo: text("objetivo").notNull(),
+  area: text("area"),
+  urgencia: integer("urgencia").notNull().default(3),
+  requerenteId: uuid("requerente_id").notNull().references(() => utilizadores.id),
+  estado: estadoIntake("estado").notNull().default("submetido"),
+  notaTriagem: text("nota_triagem"),
+  projetoId: uuid("projeto_id").references(() => projetos.id),
+  ...auditoria,
+});
+
+export const drns = pgTable("drns", {
+  projetoId: uuid("projeto_id").primaryKey().references(() => projetos.id, { onDelete: "cascade" }),
+  visaoGlobal: text("visao_global"),
+  inclusoes: text("inclusoes"),
+  pressupostos: text("pressupostos"),
+  preRequisitos: text("pre_requisitos"),
+  condicionantes: text("condicionantes"),
+  exclusoes: text("exclusoes"),
+  impactosPositivos: text("impactos_positivos"),
+  impactosNegativos: text("impactos_negativos"),
+  ...auditoria,
+});
+
+export const requisitos = pgTable("requisitos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  numero: integer("numero").notNull(),
+  descricao: text("descricao").notNull(),
+  tipo: text("tipo").notNull().default("funcional"),
+  prioridade: text("prioridade").notNull().default("mandatorio"), // mandatorio | nice_to_have
+  origem: text("origem"),
+  estado: text("estado").notNull().default("proposto"), // proposto | aprovado | rejeitado
+  ...auditoria,
+});
+
+export const objetivosEstrategicos = pgTable("objetivos_estrategicos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  descricao: text("descricao"),
+  periodo: text("periodo"),
+  ativo: boolean("ativo").notNull().default(true),
+  ...auditoria,
+});
+
+export const projetoObjetivos = pgTable("projeto_objetivos", {
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  objetivoId: uuid("objetivo_id").notNull().references(() => objetivosEstrategicos.id, { onDelete: "cascade" }),
+}, (t) => [uniqueIndex("proj_obj_uq").on(t.projetoId, t.objetivoId)]);
+
+export const criteriosScoring = pgTable("criterios_scoring", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  descricao: text("descricao"),
+  peso: integer("peso").notNull(), // percentagem
+  ativo: boolean("ativo").notNull().default(true),
+  ordem: integer("ordem").notNull().default(0),
+});
+
+export const pontuacoes = pgTable("pontuacoes", {
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  criterioId: uuid("criterio_id").notNull().references(() => criteriosScoring.id, { onDelete: "cascade" }),
+  valor: integer("valor").notNull(), // 0-5
+}, (t) => [uniqueIndex("pont_uq").on(t.projetoId, t.criterioId)]);
+
+export const beneficios = pgTable("beneficios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  descricao: text("descricao").notNull(),
+  tipo: text("tipo").notNull(), // financeiro | eficiencia | risco | satisfacao | regulatorio | outro
+  natureza: text("natureza").notNull(), // quantitativo | qualitativo
+  logicaCalculo: text("logica_calculo"),
+  valorPrevisto: numeric("valor_previsto", { precision: 14, scale: 2 }),
+  unidade: text("unidade"),
+  responsavel: text("responsavel"),
+  dataPrevista: date("data_prevista"),
+  ...auditoria,
+});
+
+export const medicoesBeneficio = pgTable("medicoes_beneficio", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  beneficioId: uuid("beneficio_id").notNull().references(() => beneficios.id, { onDelete: "cascade" }),
+  data: date("data").notNull(),
+  valorReal: numeric("valor_real", { precision: 14, scale: 2 }).notNull(),
+  nota: text("nota"),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const tarefas = pgTable("tarefas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  paiId: uuid("pai_id"),
+  codigoWbs: text("codigo_wbs").notNull(),
+  nome: text("nome").notNull(),
+  responsavel: text("responsavel"),
+  inicio: date("inicio"),
+  fim: date("fim"),
+  esforcoHoras: numeric("esforco_horas", { precision: 10, scale: 1 }),
+  progresso: integer("progresso").notNull().default(0),
+  marco: boolean("marco").notNull().default(false),
+  ...auditoria,
+});
+
+export const baselines = pgTable("baselines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  nome: text("nome").notNull(),
+  ativa: boolean("ativa").notNull().default(true),
+  snapshot: jsonb("snapshot").notNull(),
+  autorId: uuid("autor_id").references(() => utilizadores.id),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const changeRequests = pgTable("change_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  numero: integer("numero").notNull(),
+  descricao: text("descricao").notNull(),
+  justificacao: text("justificacao"),
+  impactoAmbito: text("impacto_ambito"),
+  impactoDias: integer("impacto_dias").notNull().default(0),
+  impactoCusto: numeric("impacto_custo", { precision: 14, scale: 2 }).notNull().default("0"),
+  estado: text("estado").notNull().default("registado"), // registado | em_analise | aprovado | rejeitado
+  decididoPor: uuid("decidido_por").references(() => utilizadores.id),
+  decididoEm: timestamp("decidido_em", { withTimezone: true }),
+  ...auditoria,
+});
+
+// =================== V3 ===================
+export const linhasCusto = pgTable("linhas_custo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  categoria: text("categoria").notNull(), // interno | fornecedor | outro
+  natureza: text("natureza").notNull(), // capex | opex
+  descricao: text("descricao").notNull(),
+  fornecedor: text("fornecedor"),
+  horas: numeric("horas", { precision: 10, scale: 1 }),
+  rate: numeric("rate", { precision: 10, scale: 2 }),
+  orcado: numeric("orcado", { precision: 14, scale: 2 }).notNull().default("0"),
+  real: numeric("real", { precision: 14, scale: 2 }).notNull().default("0"),
+  previsao: numeric("previsao", { precision: 14, scale: 2 }).notNull().default("0"),
+  ...auditoria,
+});
+
+export const orcamentos = pgTable("orcamentos", {
+  projetoId: uuid("projeto_id").primaryKey().references(() => projetos.id, { onDelete: "cascade" }),
+  aprovado: boolean("aprovado").notNull().default(false),
+  valorAprovado: numeric("valor_aprovado", { precision: 14, scale: 2 }),
+  aprovadoPor: uuid("aprovado_por").references(() => utilizadores.id),
+  aprovadoEm: timestamp("aprovado_em", { withTimezone: true }),
+  horizonteAnos: integer("horizonte_anos").notNull().default(3),
+});
+
+export const deliverables = pgTable("deliverables", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  nome: text("nome").notNull(),
+  aceite: boolean("aceite").notNull().default(false),
+  aceitePor: uuid("aceite_por").references(() => utilizadores.id),
+  aceiteEm: timestamp("aceite_em", { withTimezone: true }),
+  ...auditoria,
+});
+
+export const encerramentos = pgTable("encerramentos", {
+  projetoId: uuid("projeto_id").primaryKey().references(() => projetos.id, { onDelete: "cascade" }),
+  signoffPor: uuid("signoff_por").references(() => utilizadores.id),
+  signoffEm: timestamp("signoff_em", { withTimezone: true }),
+  notaSignoff: text("nota_signoff"),
+  retroAmbito: text("retro_ambito"),
+  retroGeral: text("retro_geral"),
+  handover: text("handover"),
+  comunicacaoFecho: text("comunicacao_fecho"),
+  ...auditoria,
+});
+
+export const licoesAprendidas = pgTable("licoes_aprendidas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  categoria: text("categoria").notNull(),
+  oQueCorreu: text("o_que_correu").notNull(),
+  recomendacao: text("recomendacao").notNull(),
+  etiquetas: text("etiquetas"),
+  autorId: uuid("autor_id").references(() => utilizadores.id),
+  ...auditoria,
+});
+
+export const documentos = pgTable("documentos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  fase: tipoFase("fase"),
+  tipo: text("tipo").notNull(),
+  nome: text("nome").notNull(),
+  ligacao: text("ligacao").notNull(), // URL (SharePoint, OneDrive, etc.)
+  versao: text("versao"),
+  autorId: uuid("autor_id").references(() => utilizadores.id),
+  ...auditoria,
+});
+
+export const dependencias = pgTable("dependencias", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  origemId: uuid("origem_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  destinoId: uuid("destino_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  tipo: text("tipo").notNull().default("fim_inicio"),
+  descricao: text("descricao"),
+  ...auditoria,
+}, (t) => [uniqueIndex("dep_uq").on(t.origemId, t.destinoId)]);
+
+export const planoComunicacao = pgTable("plano_comunicacao", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  destinatario: text("destinatario").notNull(),
+  conteudo: text("conteudo").notNull(),
+  frequencia: text("frequencia").notNull(),
+  canal: text("canal").notNull(),
+  responsavel: text("responsavel"),
+  nivelDetalhe: text("nivel_detalhe"),
+  ...auditoria,
+});
