@@ -9,10 +9,11 @@ import { novoProjeto } from "@/app/acoes/projeto";
 export default async function PaginaNovoProjeto({ searchParams }: PageProps<"/projetos/novo">) {
   const u = await exigirUtilizador();
   if (!(u.papelGlobal === "admin" || u.papelGlobal === "pmo")) notFound();
-  const [portfolios, programas, utilizadores] = await Promise.all([
+  const [portfolios, programas, utilizadores, modelos] = await Promise.all([
     db.select().from(schema.portfolios).orderBy(asc(schema.portfolios.nome)),
     db.select({ pr: schema.programas, pf: schema.portfolios.nome }).from(schema.programas).innerJoin(schema.portfolios, eq(schema.programas.portfolioId, schema.portfolios.id)).orderBy(asc(schema.programas.nome)),
     db.select({ id: schema.utilizadores.id, nome: schema.utilizadores.nome }).from(schema.utilizadores).where(eq(schema.utilizadores.ativo, true)).orderBy(asc(schema.utilizadores.nome)),
+    db.select({ id: schema.modelosProjeto.id, nome: schema.modelosProjeto.nome }).from(schema.modelosProjeto).orderBy(asc(schema.modelosProjeto.nome)),
   ]);
   const opcoesU = <><option value="">—</option>{utilizadores.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</>;
   return (
@@ -23,6 +24,7 @@ export default async function PaginaNovoProjeto({ searchParams }: PageProps<"/pr
         <Cartao>
           <form action={novoProjeto} className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Campo rotulo="Nome do projeto"><Entrada name="nome" required maxLength={120} /></Campo></div>
+            {modelos.length > 0 && <div className="sm:col-span-2"><Campo rotulo="Modelo" ajuda="Pré-preenche WBS, requisitos, riscos, comunicação e alocações por perfil"><Selecao name="modeloId"><option value="">Sem modelo</option>{modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</Selecao></Campo></div>}
             <div className="sm:col-span-2"><Campo rotulo="Descrição"><AreaTexto name="descricao" rows={3} /></Campo></div>
             <Campo rotulo="Portfolio"><Selecao name="portfolioId" required>{portfolios.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</Selecao></Campo>
             <Campo rotulo="Programa (opcional)" ajuda="Tem de pertencer ao portfolio escolhido.">

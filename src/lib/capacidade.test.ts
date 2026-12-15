@@ -34,3 +34,13 @@ describe("capacidade", () => {
     expect(nivelCarga(50, 40)).toBe("sobre");
   });
 });
+
+import { avaliarFornecedor } from "./dominio";
+describe("procurement", () => {
+  it("avalia cobertura, mandatórios e score", () => {
+    const reqs = [{ id: "a", mandatorio: true }, { id: "b", mandatorio: true }, { id: "c", mandatorio: false }, { id: "d", mandatorio: false }];
+    const r = avaliarFornecedor(reqs, new Map([["a", "ootb"], ["b", "nao_cumpre"], ["c", "configuracao"]]));
+    expect(r).toEqual({ pctResposta: 75, pctCobertura: 50, mandFalhados: 1, score: Math.round(((6 + 0 + 2) / 18) * 100) });
+    expect(avaliarFornecedor([], new Map()).score).toBe(0);
+  });
+});

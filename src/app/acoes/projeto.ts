@@ -1,4 +1,5 @@
 "use server";
+import { aplicarModelo, type ConteudoModelo } from "@/lib/modelos";
 import { redirect } from "next/navigation";
 import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { z } from "zod";
@@ -42,6 +43,14 @@ export async function novoProjeto(fd: FormData) {
       gestorId: textoOuNull(fd, "gestorId"), ownerId: textoOuNull(fd, "ownerId"), sponsorId: textoOuNull(fd, "sponsorId"),
     });
     id = p.id;
+    const modeloId = textoOuNull(fd, "modeloId");
+    if (modeloId) {
+      const [m] = await db.select().from(schema.modelosProjeto).where(eq(schema.modelosProjeto.id, modeloId)).limit(1);
+      if (m) {
+        await aplicarModelo(db, id, m.conteudo as ConteudoModelo);
+        await auditar(db, u, { entidade: "projeto", entidadeId: id, projetoId: id, acao: "aplicar_modelo", depois: { modelo: m.nome } });
+      }
+    }
   } catch (e) {
     if (e instanceof ErroValidacao || e instanceof ErroPermissao) voltar("/projetos/novo", { erro: e.message });
     throw e;

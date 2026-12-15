@@ -31,10 +31,12 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           <NavLink href="/relatorio">Relatório Steering</NavLink>
           <NavLink href="/licoes">Lições aprendidas</NavLink>
           <NavLink href="/acoes">As minhas ações</NavLink>
+          {u.papelGlobal !== "leitor" && <NavLink href="/timesheet">Timesheet</NavLink>}
           <NavLink href="/notificacoes">Notificações{n > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{n}</span>}</NavLink>
           {gestao && <p className="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Gestão</p>}
           {u.papelGlobal === "admin" && <NavLink href="/admin/utilizadores">Utilizadores</NavLink>}
           {gestao && <NavLink href="/cenarios">Cenários what-if</NavLink>}
+          {gestao && <NavLink href="/admin/modelos">Modelos de projeto</NavLink>}
           {gestao && <NavLink href="/admin/checklists">Checklists de fase</NavLink>}
           {gestao && <NavLink href="/admin/auditoria">Auditoria</NavLink>}
         </nav>

@@ -8,8 +8,10 @@ export function voltar(caminho: string, msg: { erro?: string; ok?: string } = {}
   const q = new URLSearchParams();
   if (msg.erro) q.set("erro", msg.erro);
   if (msg.ok) q.set("ok", msg.ok);
-  revalidatePath(caminho);
-  redirect(q.size ? `${caminho}?${q}` : caminho);
+  const [rota, extra] = caminho.split("?");
+  const qs = [extra, q.size ? String(q) : ""].filter(Boolean).join("&");
+  revalidatePath(rota);
+  redirect(qs ? `${rota}?${qs}` : rota);
 }
 
 /** Executa a operação; erros de permissão e validação voltam à página com mensagem. */

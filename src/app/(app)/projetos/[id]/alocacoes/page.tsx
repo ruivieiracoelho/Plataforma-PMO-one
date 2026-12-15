@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { contextoProjetoPagina } from "@/lib/servico";
 import { FASES, HORAS_SEMANA_PADRAO, diasUteis } from "@/lib/dominio";
@@ -12,12 +12,14 @@ import { Etiqueta } from "@/components/ui";
 export default async function Alocacoes({ params, searchParams }: PageProps<"/projetos/[id]/alocacoes">) {
   const { id } = await params;
   const c = await contextoProjetoPagina(id);
-  const [alocs, recursos, equipas, reservas] = await Promise.all([
+  const [alocs, recursos, equipas, reservas, reais] = await Promise.all([
     db.select().from(schema.alocacoes).where(eq(schema.alocacoes.projetoId, id)).orderBy(asc(schema.alocacoes.inicio)),
     db.select().from(schema.recursos).where(eq(schema.recursos.ativo, true)).orderBy(asc(schema.recursos.perfil), asc(schema.recursos.nome)),
     db.select().from(schema.equipas).orderBy(asc(schema.equipas.nome)),
     db.select().from(schema.reservas).where(eq(schema.reservas.projetoId, id)).orderBy(asc(schema.reservas.inicio)),
+    db.select({ recursoId: schema.horas.recursoId, h: sql<string>`sum(${schema.horas.horas})` }).from(schema.horas).where(eq(schema.horas.projetoId, id)).groupBy(schema.horas.recursoId),
   ]);
+  const totalReal = reais.reduce((t, x) => t + Number(x.h), 0);
   const todos = alocs.some((a) => a.recursoId && !recursos.some((r) => r.id === a.recursoId))
     ? await db.select().from(schema.recursos) : recursos;
   const rec = (rid: string | null) => todos.find((r) => r.id === rid);
@@ -32,7 +34,7 @@ export default async function Alocacoes({ params, searchParams }: PageProps<"/pr
       <Cartao titulo="Alocação de recursos" acoes={<Link href="/capacidade" className="text-sm underline">Ver heatmap de capacidade</Link>}>
         <p className="mb-2 text-sm text-slate-600">
           Comece por perfil genérico (ex.: 50% de um Analista SAP em PLAN) e atribua a pessoa quando estiver confirmada.
-          Esforço total estimado: <b>{Math.round(total).toLocaleString("pt-PT")} h</b>{semPessoa > 0 && <> · <span className="text-violet-700">{semPessoa} alocação(ões) sem pessoa</span></>}.
+          Esforço total estimado: <b>{Math.round(total).toLocaleString("pt-PT")} h</b>{totalReal > 0 && <> · real registado em timesheet: <b>{Math.round(totalReal).toLocaleString("pt-PT")} h</b> ({reais.map((x) => `${rec(x.recursoId)?.nome ?? "?"} ${Number(x.h)} h`).join(", ")})</>}{semPessoa > 0 && <> · <span className="text-violet-700">{semPessoa} alocação(ões) sem pessoa</span></>}.
         </p>
         <Tabela cabecalho={["Perfil", "Pessoa", "Fase", "Período", "%", "Horas", ""]} vazio={alocs.length === 0}>
           {alocs.map((a) => (

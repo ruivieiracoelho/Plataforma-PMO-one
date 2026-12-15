@@ -591,3 +591,61 @@ export const reservas = pgTable("reservas", {
   comentario: text("comentario"),
   ...auditoria,
 });
+
+// ---------- V5 · Timesheets (opcional): horas reais por semana ----------
+export const horas = pgTable("horas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recursoId: uuid("recurso_id").notNull().references(() => recursos.id, { onDelete: "cascade" }),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  semana: date("semana").notNull(), // segunda-feira
+  horas: numeric("horas", { precision: 5, scale: 1 }).notNull(),
+  nota: text("nota"),
+  ...auditoria,
+}, (t) => [uniqueIndex("horas_uq").on(t.recursoId, t.projetoId, t.semana)]);
+
+// ---------- V5 · Procurement: RFP, fornecedores, respostas e decisão ----------
+export const estadoProcurement = pgEnum("estado_procurement", ["preparacao", "rfp_enviado", "avaliacao", "decidido", "cancelado"]);
+export const respostaRfp = pgEnum("resposta_rfp", ["ootb", "configuracao", "customizacao", "terceiros", "nao_cumpre"]);
+export const procurements = pgTable("procurements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  titulo: text("titulo").notNull(),
+  estado: estadoProcurement("estado").notNull().default("preparacao"),
+  prazoRespostas: date("prazo_respostas"),
+  fornecedorEscolhidoId: uuid("fornecedor_escolhido_id"),
+  justificacao: text("justificacao"),
+  ...auditoria,
+});
+export const procFornecedores = pgTable("proc_fornecedores", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  procurementId: uuid("procurement_id").notNull().references(() => procurements.id, { onDelete: "cascade" }),
+  nome: text("nome").notNull(),
+  contacto: text("contacto"),
+  valorProposta: numeric("valor_proposta", { precision: 14, scale: 2 }),
+  notas: text("notas"),
+  ...auditoria,
+});
+export const procRequisitos = pgTable("proc_requisitos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  procurementId: uuid("procurement_id").notNull().references(() => procurements.id, { onDelete: "cascade" }),
+  numero: integer("numero").notNull(),
+  descricao: text("descricao").notNull(),
+  mandatorio: boolean("mandatorio").notNull().default(true),
+  ...auditoria,
+});
+export const procRespostas = pgTable("proc_respostas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requisitoId: uuid("requisito_id").notNull().references(() => procRequisitos.id, { onDelete: "cascade" }),
+  fornecedorId: uuid("fornecedor_id").notNull().references(() => procFornecedores.id, { onDelete: "cascade" }),
+  resposta: respostaRfp("resposta").notNull(),
+}, (t) => [uniqueIndex("proc_respostas_uq").on(t.requisitoId, t.fornecedorId)]);
+
+// ---------- V5 · Modelos de projeto (templates) ----------
+export const modelosProjeto = pgTable("modelos_projeto", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nome: text("nome").notNull(),
+  descricao: text("descricao"),
+  metodologia: metodologia("metodologia").notNull().default("waterfall"),
+  conteudo: jsonb("conteudo").notNull(), // ver ConteudoModelo em lib/modelos.ts
+  ...auditoria,
+}, (t) => [uniqueIndex("modelos_projeto_nome_uq").on(t.nome)]);

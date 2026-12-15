@@ -330,3 +330,23 @@ export function nivelCarga(procura: number, capacidade: number): NivelCarga {
 export function competencias(txt: string | null): string[] {
   return (txt ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 }
+
+// ---------- Procurement (V5) ----------
+export type RespostaRfp = "ootb" | "configuracao" | "customizacao" | "terceiros" | "nao_cumpre";
+export const NOMES_RESPOSTA: Record<RespostaRfp, string> = { ootb: "OOTB", configuracao: "Configuração", customizacao: "Customização", terceiros: "3rd party", nao_cumpre: "Não cumpre" };
+/** Pontos por tipo de resposta [Pressuposto]: OOTB 3, Configuração 2, Customização 1, 3rd party 1, Não cumpre 0. Mandatórios valem a dobrar. */
+const PONTOS: Record<RespostaRfp, number> = { ootb: 3, configuracao: 2, customizacao: 1, terceiros: 1, nao_cumpre: 0 };
+export function avaliarFornecedor(reqs: { id: string; mandatorio: boolean }[], respostas: Map<string, RespostaRfp>) {
+  let respondidos = 0, cobertos = 0, mandFalhados = 0, pontos = 0, max = 0;
+  for (const r of reqs) {
+    const peso = r.mandatorio ? 2 : 1;
+    max += 3 * peso;
+    const x = respostas.get(r.id);
+    if (!x) { if (r.mandatorio) mandFalhados++; continue; }
+    respondidos++;
+    if (x !== "nao_cumpre") cobertos++; else if (r.mandatorio) mandFalhados++;
+    pontos += PONTOS[x] * peso;
+  }
+  const pct = (a: number) => (reqs.length ? Math.round((a / reqs.length) * 100) : 0);
+  return { pctResposta: pct(respondidos), pctCobertura: pct(cobertos), mandFalhados, score: max ? Math.round((pontos / max) * 100) : 0 };
+}
