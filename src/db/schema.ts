@@ -70,7 +70,17 @@ export const notificacoes = pgTable("notificacoes", {
   mensagem: text("mensagem").notNull(),
   ligacao: text("ligacao"),
   lida: boolean("lida").notNull().default(false),
+  /** V3.2 · chave de deduplicação dos alertas automáticos (ex.: "pds-atraso:<projeto>:<semana>"). */
+  chave: text("chave"),
   criadoEm: timestamp("criado_em", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [uniqueIndex("notificacoes_chave_uq").on(t.utilizadorId, t.chave)]);
+
+// ---------- V3.2 · Configuração editável pelo PMO (limiares de saúde, alertas) ----------
+export const configuracoes = pgTable("configuracoes", {
+  chave: text("chave").primaryKey(),
+  valor: jsonb("valor").notNull(),
+  atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).defaultNow().notNull(),
+  atualizadoPor: uuid("atualizado_por").references(() => utilizadores.id),
 });
 
 // ---------- Portfolio ----------
@@ -203,6 +213,7 @@ export const atividadesRaci = pgTable("atividades_raci", {
   projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
   descricao: text("descricao").notNull(),
   ordem: integer("ordem").notNull().default(0),
+  fase: tipoFase("fase"),
   ...auditoria,
 });
 
@@ -371,6 +382,15 @@ export const tarefas = pgTable("tarefas", {
   marco: boolean("marco").notNull().default(false),
   ...auditoria,
 });
+
+// V3.2 · Dependências fim-início entre tarefas da WBS (desenhadas no Gantt).
+export const dependenciasTarefa = pgTable("dependencias_tarefa", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projetoId: uuid("projeto_id").notNull().references(() => projetos.id, { onDelete: "cascade" }),
+  predecessoraId: uuid("predecessora_id").notNull().references(() => tarefas.id, { onDelete: "cascade" }),
+  sucessoraId: uuid("sucessora_id").notNull().references(() => tarefas.id, { onDelete: "cascade" }),
+  ...auditoria,
+}, (t) => [uniqueIndex("dep_tarefa_uq").on(t.predecessoraId, t.sucessoraId), index("dep_tarefa_projeto_idx").on(t.projetoId)]);
 
 export const baselines = pgTable("baselines", {
   id: uuid("id").primaryKey().defaultRandom(),

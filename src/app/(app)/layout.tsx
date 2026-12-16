@@ -5,6 +5,8 @@ import { db, schema } from "@/db";
 import { exigirUtilizador } from "@/lib/auth";
 import { sair } from "../acoes/auth";
 import NavLink from "@/components/nav-link";
+import { after } from "next/server";
+import { executarAlertas } from "@/lib/alertas-servidor";
 
 const NOME_PAPEL = { admin: "Administrador", pmo: "PMO", utilizador: "Utilizador", leitor: "Leitor" } as const;
 
@@ -15,6 +17,8 @@ function Secao({ children }: { children: React.ReactNode }) {
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const u = await exigirUtilizador();
   if (u.deveMudarPalavraPasse) redirect("/conta");
+  // V3.2 · Alertas automáticos: a primeira visita do dia gera-os depois de responder (sem cron nem segredos).
+  after(() => executarAlertas().catch((e) => console.error("Alertas automáticos falharam:", e)));
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.notificacoes)
     .where(and(eq(schema.notificacoes.utilizadorId, u.id), eq(schema.notificacoes.lida, false)));
   const gestao = u.papelGlobal === "admin" || u.papelGlobal === "pmo";
@@ -45,6 +49,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           {u.papelGlobal === "admin" && <NavLink href="/admin/utilizadores">Utilizadores</NavLink>}
           {gestao && <NavLink href="/admin/modelos">Modelos de projeto</NavLink>}
           {gestao && <NavLink href="/admin/checklists">Checklists de fase</NavLink>}
+          {gestao && <NavLink href="/admin/automacao">Alertas e limiares</NavLink>}
           {gestao && <NavLink href="/admin/importar">Importar projetos</NavLink>}
           {gestao && <NavLink href="/admin/auditoria">Auditoria</NavLink>}
         </nav>

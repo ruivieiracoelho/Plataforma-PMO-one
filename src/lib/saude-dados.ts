@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { pdsEmAtraso, severidade, dataISO } from "./dominio";
 import { calcularSaude, lacunasDados, type Saude, type TarefaSaude } from "./saude";
+import { lerLimiares } from "./configuracao";
 
 type Projeto = typeof schema.projetos.$inferSelect;
 interface Snap { tarefas?: { fim: string | null }[] }
@@ -20,7 +21,8 @@ export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, Sa
   const ids = projetos.map((p) => p.id);
   if (!ids.length) return out;
   const hoje = dataISO(new Date());
-  const [tarefas, baselines, custos, orcs, riscos, acoes, crs, pds, exec, gestores] = await Promise.all([
+  const [limiares, tarefas, baselines, custos, orcs, riscos, acoes, crs, pds, exec, gestores] = await Promise.all([
+    lerLimiares(),
     db.select({ projetoId: schema.tarefas.projetoId, id: schema.tarefas.id, paiId: schema.tarefas.paiId, inicio: schema.tarefas.inicio, fim: schema.tarefas.fim, progresso: schema.tarefas.progresso, esforcoHoras: schema.tarefas.esforcoHoras })
       .from(schema.tarefas).where(inArray(schema.tarefas.projetoId, ids)),
     db.select({ projetoId: schema.baselines.projetoId, snapshot: schema.baselines.snapshot }).from(schema.baselines)
@@ -63,7 +65,7 @@ export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, Sa
       acoesVencidas: vencidas,
       crPendentes: crs.find((x) => x.projetoId === p.id)?.n ?? 0,
       pdsEmAtraso: atrasoPds,
-    });
+    }, limiares);
     const lacunas = lacunasDados({
       fase: p.faseAtual, temGestor: gestores.some((g) => g.projetoId === p.id), temDatas: !!(p.inicioPrevisto && p.fimPrevisto),
       temWbs: ts.length > 0, temBaseline: !!snap, temOrcamento: !!(o?.aprovado || c?.n), temPds: !!ultimoPds,

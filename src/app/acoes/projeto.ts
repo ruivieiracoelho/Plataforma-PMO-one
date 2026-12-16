@@ -202,7 +202,9 @@ export async function adicionarAtividadeRaci(fd: FormData) {
   await executar(rota(id, "raci"), async () => {
     const c = await contextoProjetoAcao(id, "editar_projeto");
     const [{ m }] = await db.select({ m: max(schema.atividadesRaci.ordem) }).from(schema.atividadesRaci).where(eq(schema.atividadesRaci.projetoId, id));
-    const [a] = await db.insert(schema.atividadesRaci).values({ projetoId: id, descricao: obrigatorio(fd, "descricao", "Atividade"), ordem: (m ?? 0) + 1 }).returning();
+    const f = texto(fd, "fase");
+    const fase = f ? enumOu(f, FASES, "Fase inválida.") : null;
+    const [a] = await db.insert(schema.atividadesRaci).values({ projetoId: id, descricao: obrigatorio(fd, "descricao", "Atividade"), ordem: (m ?? 0) + 1, fase }).returning();
     await auditar(db, c.u, { entidade: "raci_atividade", entidadeId: a.id, projetoId: id, acao: "criar", depois: a });
   });
 }
@@ -239,10 +241,20 @@ export async function guardarRaci(fd: FormData) {
       }
       linhas.push({ atividadeId: aid, stakeholderId: sid, letra });
     }
+    // V3.2 · fase de cada atividade (campo fase:<atividadeId>), para agrupar a matriz
+    const fases = new Map<string, (typeof FASES)[number] | null>();
+    for (const a of atividades) {
+      if (!fd.has(`fase:${a.id}`)) continue;
+      const f = texto(fd, `fase:${a.id}`);
+      fases.set(a.id, f ? enumOu(f, FASES, "Fase inválida.") : null);
+    }
     await db.transaction(async (tx) => {
+      for (const [aid, fase] of fases) {
+        if ((atividades.find((a) => a.id === aid)?.fase ?? null) !== fase) await tx.update(schema.atividadesRaci).set({ fase, atualizadoEm: new Date() }).where(eq(schema.atividadesRaci.id, aid));
+      }
       if (atividades.length) await tx.delete(schema.atribuicoesRaci).where(inArray(schema.atribuicoesRaci.atividadeId, [...validosA]));
       if (linhas.length) await tx.insert(schema.atribuicoesRaci).values(linhas);
-      await auditar(tx, c.u, { entidade: "raci", entidadeId: id, projetoId: id, acao: "alterar", depois: linhas });
+      await auditar(tx, c.u, { entidade: "raci", entidadeId: id, projetoId: id, acao: "alterar", depois: { linhas, fases: Object.fromEntries(fases) } });
     });
     return "Matriz RACI guardada.";
   });

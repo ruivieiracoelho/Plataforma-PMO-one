@@ -64,6 +64,13 @@
       "when": 1797378425906,
       "tag": "0008_v5_modelos",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797410200776,
+      "tag": "0009_v3_2_automacao",
+      "breakpoints": true
     }
   ]
 }
