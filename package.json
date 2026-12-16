@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "tsx src/db/migrate.mts && tsx src/db/seed.mts && next build",
+    "build": "tsx src/db/migrate.mts && tsx src/db/seed.mts && (test \"$SEED_DEMO\" = \"1\" && tsx src/db/demo.mts || true) && next build",
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env.local src/db/migrate.mts",
     "db:seed": "tsx --env-file=.env.local src/db/seed.mts",
     "test": "vitest run",
-    "build:local": "next build"
+    "build:local": "next build",
+    "db:demo": "tsx --env-file=.env.local src/db/demo.mts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
