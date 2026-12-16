@@ -202,3 +202,20 @@ export async function sugestaoFeito(projetoId: string): Promise<string> {
   return fechados.map((r) => `- ${r.descricao}`).join("\n");
 }
 
+
+/** V3 · Texto sugerido para "Próximos passos": tarefas da WBS e ações abertas com datas nos próximos 14 dias. */
+export async function sugestaoProximos(projetoId: string): Promise<string> {
+  const [tarefas, acoes] = await Promise.all([
+    db.select().from(schema.tarefas).where(and(eq(schema.tarefas.projetoId, projetoId),
+      sql`${schema.tarefas.progresso} < 100 and ${schema.tarefas.inicio} <= current_date + 14 and ${schema.tarefas.fim} >= current_date`))
+      .orderBy(asc(schema.tarefas.fim)).limit(10),
+    db.select().from(schema.registos).where(and(eq(schema.registos.projetoId, projetoId), eq(schema.registos.tipo, "acao"),
+      sql`${schema.registos.estado} <> 'fechado' and ${schema.registos.dataLimite} <= current_date + 14`))
+      .orderBy(asc(schema.registos.dataLimite)).limit(10),
+  ]);
+  const fmt = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
+  return [
+    ...tarefas.map((t) => `- ${t.nome}${t.responsavel ? ` (${t.responsavel})` : ""}, até ${fmt(t.fim)}`),
+    ...acoes.map((a) => `- ${a.descricao}${a.responsavelTexto ? ` (${a.responsavelTexto})` : ""}, até ${fmt(a.dataLimite)}`),
+  ].join("\n");
+}

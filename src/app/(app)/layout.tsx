@@ -8,6 +8,10 @@ import NavLink from "@/components/nav-link";
 
 const NOME_PAPEL = { admin: "Administrador", pmo: "PMO", utilizador: "Utilizador", leitor: "Leitor" } as const;
 
+function Secao({ children }: { children: React.ReactNode }) {
+  return <p className="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400 first:pt-1">{children}</p>;
+}
+
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const u = await exigirUtilizador();
   if (u.deveMudarPalavraPasse) redirect("/conta");
@@ -21,21 +25,24 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           <Link href="/" className="text-base font-semibold">Plataforma PMO</Link>
         </div>
         <nav className="flex-1 space-y-0.5 p-2 text-sm">
+          <Secao>O meu dia</Secao>
+          <NavLink href="/trabalho">O meu trabalho</NavLink>
+          <NavLink href="/notificacoes">Notificações{n > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{n}</span>}</NavLink>
+          {u.papelGlobal !== "leitor" && <NavLink href="/timesheet">Timesheet</NavLink>}
+          <Secao>Portfolio</Secao>
           <NavLink href="/">Dashboard</NavLink>
           <NavLink href="/roadmap">Roadmap</NavLink>
           <NavLink href="/projetos">Projetos</NavLink>
           <NavLink href="/portfolios">Portfolios e programas</NavLink>
-          <NavLink href="/priorizacao">Priorização</NavLink>
-          {u.papelGlobal !== "leitor" && <NavLink href="/capacidade">Capacidade</NavLink>}
           <NavLink href="/intake">Pedidos de projeto</NavLink>
+          <NavLink href="/priorizacao">Priorização</NavLink>
+          {gestao && <NavLink href="/cenarios">Cenários what-if</NavLink>}
+          {u.papelGlobal !== "leitor" && <><Secao>Recursos</Secao><NavLink href="/capacidade">Capacidade</NavLink></>}
+          <Secao>Relatórios e conhecimento</Secao>
           <NavLink href="/relatorio">Relatório Steering</NavLink>
           <NavLink href="/licoes">Lições aprendidas</NavLink>
-          <NavLink href="/acoes">As minhas ações</NavLink>
-          {u.papelGlobal !== "leitor" && <NavLink href="/timesheet">Timesheet</NavLink>}
-          <NavLink href="/notificacoes">Notificações{n > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{n}</span>}</NavLink>
-          {gestao && <p className="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Gestão</p>}
+          {gestao && <Secao>Administração</Secao>}
           {u.papelGlobal === "admin" && <NavLink href="/admin/utilizadores">Utilizadores</NavLink>}
-          {gestao && <NavLink href="/cenarios">Cenários what-if</NavLink>}
           {gestao && <NavLink href="/admin/modelos">Modelos de projeto</NavLink>}
           {gestao && <NavLink href="/admin/checklists">Checklists de fase</NavLink>}
           {gestao && <NavLink href="/admin/importar">Importar projetos</NavLink>}

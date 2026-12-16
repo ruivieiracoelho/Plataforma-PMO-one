@@ -26,7 +26,7 @@ export default async function LayoutProjeto({ children, params }: LayoutProps<"/
           <Rag valor={p.rag} />
         </div>
       </div>
-      <Separadores id={id} historico={pode("ver_auditoria")} financas={pode("ver_orcamento")} />
+      <Separadores id={id} historico={pode("ver_auditoria")} financas={pode("ver_orcamento")} fase={p.faseAtual} />
       <div className="mt-4">{children}</div>
     </div>
   );

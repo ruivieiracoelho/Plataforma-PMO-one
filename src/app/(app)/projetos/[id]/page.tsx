@@ -6,6 +6,9 @@ import { AreaTexto, Botao, Campo, Cartao, Entrada, Selecao, dataPT, Rag } from "
 import Mensagens from "@/components/mensagens";
 import { alterarEstadoProjeto, atualizarProjeto } from "@/app/acoes/projeto";
 import Link from "next/link";
+import { saudeDoProjeto } from "@/lib/saude-dados";
+import { ABA_DA_CHAVE } from "@/lib/navegacao-projeto";
+import { CartaoSaude } from "@/components/saude";
 
 export default async function VisaoGeral({ params, searchParams }: PageProps<"/projetos/[id]">) {
   const { id } = await params;
@@ -26,6 +29,8 @@ export default async function VisaoGeral({ params, searchParams }: PageProps<"/p
     db.select({ papel: schema.membrosProjeto.papel, nome: schema.utilizadores.nome }).from(schema.membrosProjeto)
       .innerJoin(schema.utilizadores, eq(schema.membrosProjeto.utilizadorId, schema.utilizadores.id)).where(eq(schema.membrosProjeto.projetoId, id)),
   ]);
+  const { saude, lacunas } = await saudeDoProjeto(p);
+  const emFalta = checklist.filter((i) => !i.completo).sort((a, b) => Number(b.obrigatorio) - Number(a.obrigatorio));
   const obrig = checklist.filter((i) => i.obrigatorio);
   const feitos = obrig.filter((i) => i.completo).length;
   const segs = segmentosRoadmap(fases, p.faseAtual, p.estado === "encerrado");
@@ -49,6 +54,29 @@ export default async function VisaoGeral({ params, searchParams }: PageProps<"/p
         <Cartao titulo="Equipa principal">
           <ul className="space-y-0.5 text-sm">{equipa.filter((e) => e.papel !== "membro").map((e, i) => <li key={i}><span className="text-slate-500">{papelNome[e.papel]}:</span> {e.nome}</li>)}</ul>
           {equipa.length === 0 && <p className="text-sm text-slate-500">Sem equipa definida.</p>}
+        </Cartao>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CartaoSaude saude={saude} lacunas={lacunas} declarado={p.rag} />
+        <Cartao titulo={`Próximos passos até ao ${NOMES_GATE[p.faseAtual].split(" · ")[0]}`}>
+          {emFalta.length === 0 ? (
+            <p className="text-sm text-slate-600">Checklist da fase completa. {gate?.estado === "nao_iniciado" || gate?.estado === "rejeitado" ? <Link href={`/projetos/${id}/ciclo`} className="underline">Pedir aprovação do gate</Link> : `Gate: ${gate?.estado.replace("_", " ")}.`}</p>
+          ) : (
+            <ol className="space-y-1.5 text-sm">
+              {emFalta.slice(0, 6).map((i) => (
+                <li key={i.id} className="flex items-start gap-2">
+                  <span className={`mt-1 inline-block h-2 w-2 shrink-0 rounded-full ${i.obrigatorio ? "bg-red-500" : "bg-slate-300"}`} aria-hidden />
+                  <span>
+                    <Link href={`/projetos/${id}/${i.chave && ABA_DA_CHAVE[i.chave] ? ABA_DA_CHAVE[i.chave] : "ciclo"}`} className="font-medium hover:underline">{i.descricao}</Link>
+                    {i.detalhe && <span className="text-slate-500"> · {i.detalhe}</span>}
+                    {!i.obrigatorio && <span className="text-slate-400"> · opcional</span>}
+                  </span>
+                </li>
+              ))}
+              {emFalta.length > 6 && <li className="text-slate-500"><Link href={`/projetos/${id}/ciclo`} className="hover:underline">e mais {emFalta.length - 6} na checklist</Link></li>}
+            </ol>
+          )}
         </Cartao>
       </div>
 

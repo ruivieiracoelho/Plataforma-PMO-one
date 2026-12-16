@@ -4,17 +4,19 @@ import { contextoProjetoPagina } from "@/lib/servico";
 import { compararWbs, desvioDias, dataISO } from "@/lib/dominio";
 import { Botao, Campo, Cartao, Entrada, Etiqueta, Selecao, Tabela, dataHoraPT, dataPT } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
+import Gantt from "@/components/gantt";
 import { adicionarComunicacao, adicionarTarefa, atualizarTarefa, guardarBaseline } from "@/app/acoes/planeamento";
 
-type Snap = { fimPrevisto: string | null; tarefas: { id: string; fim: string | null }[]; custoOrcado: number };
+type Snap = { fimPrevisto: string | null; tarefas: { id: string; inicio?: string | null; fim: string | null }[]; custoOrcado: number };
 
 export default async function Plano({ params, searchParams }: PageProps<"/projetos/[id]/plano">) {
   const { id } = await params;
   const c = await contextoProjetoPagina(id);
-  const [tarefas, baselines, comunicacao] = await Promise.all([
+  const [tarefas, baselines, comunicacao, fases] = await Promise.all([
     db.select().from(schema.tarefas).where(eq(schema.tarefas.projetoId, id)),
     db.select({ b: schema.baselines, autor: schema.utilizadores.nome }).from(schema.baselines).leftJoin(schema.utilizadores, eq(schema.baselines.autorId, schema.utilizadores.id)).where(eq(schema.baselines.projetoId, id)).orderBy(desc(schema.baselines.criadoEm)),
     db.select().from(schema.planoComunicacao).where(eq(schema.planoComunicacao.projetoId, id)),
+    db.select().from(schema.fases).where(eq(schema.fases.projetoId, id)),
   ]);
   tarefas.sort((a, b) => compararWbs(a.codigoWbs, b.codigoWbs));
   const ativa = baselines.find((x) => x.b.ativa)?.b;
@@ -36,7 +38,13 @@ export default async function Plano({ params, searchParams }: PageProps<"/projet
         <Cartao><p className="text-xs uppercase text-slate-500">Baseline ativa</p><p className="text-lg font-semibold">{ativa ? ativa.nome : "Nenhuma"}</p>{ativa && <p className="text-xs text-slate-500">{dataHoraPT(ativa.criadoEm)}</p>}</Cartao>
         <Cartao><p className="text-xs uppercase text-slate-500">Desvio de prazo vs baseline</p><p className={`text-2xl font-semibold ${dProj && dProj > 0 ? "text-red-700" : ""}`}>{dProj == null ? "—" : `${dProj > 0 ? "+" : ""}${dProj} dias`}</p></Cartao>
       </div>
-      <Cartao titulo="WBS e calendário">
+      <Cartao titulo="Gantt do projeto" acoes={<span className="text-xs text-slate-500">Cores por pacote de trabalho · linha vermelha = hoje</span>}>
+        <Gantt hoje={hoje}
+          tarefas={tarefas}
+          fases={fases.sort((a, b) => a.ordem - b.ordem).map((f) => ({ tipo: f.tipo, inicio: f.inicioReal ?? f.inicioPrevisto, fim: f.fimReal ?? f.fimPrevisto, real: !!f.inicioReal }))}
+          baseline={snap ? new Map(snap.tarefas.map((x) => [x.id, { inicio: x.inicio ?? null, fim: x.fim }])) : undefined} />
+      </Cartao>
+      <Cartao titulo="WBS e calendário (edição)">
         <Tabela cabecalho={["WBS", "Tarefa / pacote", "Responsável", "Início", "Fim", "Esforço (h)", "Progresso", "Desvio", ""]} vazio={tarefas.length === 0}>
           {tarefas.map((t) => {
             const nivel = t.codigoWbs.split(".").length - 1;
