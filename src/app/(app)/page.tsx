@@ -5,6 +5,9 @@ import { exigirUtilizador } from "@/lib/auth";
 import { filtroVisibilidade } from "@/lib/servico";
 import { FASES, COR_FASE, severidade, pdsEmAtraso, NOMES_GATE, type Fase } from "@/lib/dominio";
 import { Cartao, Etiqueta, FaseEtiqueta, LinkBotao, Rag, Tabela, Titulo, dataPT } from "@/components/ui";
+import { carregarSaude } from "@/lib/saude-dados";
+import { divergeDoDeclarado } from "@/lib/saude";
+import { RagCalculado } from "@/components/saude";
 
 export default async function Dashboard() {
   const u = await exigirUtilizador();
@@ -36,6 +39,9 @@ export default async function Dashboard() {
     return pdsEmAtraso(u ? new Date(u) : null, hoje, ex ? new Date(ex) : null);
   });
   const max = Math.max(1, ...porFase.map((x) => x.n));
+  const saude = await carregarSaude(projetos.map((x) => x.p));
+  const divergentes = projetos.filter(({ p }) => divergeDoDeclarado(p.rag, saude.get(p.id)?.saude.global.cor ?? null));
+  const comLacunas = projetos.filter(({ p }) => (saude.get(p.id)?.lacunas.length ?? 0) > 0);
 
   return (
     <div className="space-y-4">
@@ -91,8 +97,36 @@ export default async function Dashboard() {
           </ul>
         </Cartao>
       </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Cartao titulo={`RAG declarado mais otimista do que os dados (${divergentes.length})`}>
+          <ul className="space-y-1.5 text-sm">
+            {divergentes.map(({ p }) => {
+              const s = saude.get(p.id)!.saude;
+              return (
+                <li key={p.id}>
+                  <Link href={`/projetos/${p.id}`} className="font-medium hover:underline"><span className="font-mono text-xs">{p.codigo}</span> {p.nome}</Link>
+                  <span className="ml-2 inline-flex gap-2 align-middle"><Rag valor={p.rag} /> → <RagCalculado valor={s.global.cor} /></span>
+                  <p className="text-xs text-slate-500">{s.global.motivos.slice(0, 2).join(" · ")}</p>
+                </li>
+              );
+            })}
+            {divergentes.length === 0 && <li className="text-slate-500">Nenhuma divergência entre o RAG declarado e os dados.</li>}
+          </ul>
+        </Cartao>
+        <Cartao titulo={`Qualidade dos dados (${comLacunas.length} projeto(s) incompletos)`}>
+          <ul className="space-y-1 text-sm">
+            {comLacunas.slice(0, 10).map(({ p }) => (
+              <li key={p.id}><Link href={`/projetos/${p.id}`} className="hover:underline"><span className="font-mono text-xs">{p.codigo}</span> {p.nome}</Link>
+                <span className="text-xs text-slate-500"> · {saude.get(p.id)!.lacunas.join(", ")}</span></li>
+            ))}
+            {comLacunas.length > 10 && <li className="text-xs text-slate-500">e mais {comLacunas.length - 10}.</li>}
+            {comLacunas.length === 0 && <li className="text-slate-500">Todos os projetos têm os dados mínimos para a fase.</li>}
+          </ul>
+          <p className="mt-2 text-xs text-slate-500">Sem estes dados a plataforma não consegue calcular prazo, custo e alertas.</p>
+        </Cartao>
+      </div>
       <Cartao titulo="Projetos">
-        <Tabela cabecalho={["Código", "Projeto", "Portfolio", "Fase", "RAG", "Fim previsto"]} vazio={projetos.length === 0}>
+        <Tabela cabecalho={["Código", "Projeto", "Portfolio", "Fase", "RAG declarado", "Saúde calculada", "Fim previsto"]} vazio={projetos.length === 0}>
           {projetos.sort((a, b) => a.p.numero - b.p.numero).map(({ p, pf }) => (
             <tr key={p.id}>
               <td className="px-2 py-1.5 font-mono text-xs">{p.codigo}</td>
@@ -100,6 +134,7 @@ export default async function Dashboard() {
               <td className="px-2 py-1.5">{pf}</td>
               <td className="px-2 py-1.5"><FaseEtiqueta fase={p.faseAtual} /></td>
               <td className="px-2 py-1.5"><Rag valor={p.rag} /></td>
+              <td className="px-2 py-1.5"><RagCalculado valor={saude.get(p.id)?.saude.global.cor ?? null} /></td>
               <td className="px-2 py-1.5">{dataPT(p.fimPrevisto)}</td>
             </tr>
           ))}

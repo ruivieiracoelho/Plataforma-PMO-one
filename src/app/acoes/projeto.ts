@@ -459,7 +459,8 @@ export async function adicionarRegisto(fd: FormData) {
 /** Gestor/PMO alteram qualquer registo; um membro altera o estado das ações que lhe estão atribuídas. */
 export async function alterarEstadoRegisto(fd: FormData) {
   const id = texto(fd, "projetoId");
-  const voltarPara = texto(fd, "voltar") === "acoes" ? "/acoes" : rota(id, "registos");
+  const v = texto(fd, "voltar");
+  const voltarPara = v === "acoes" ? "/acoes" : v === "trabalho" ? "/trabalho" : rota(id, "registos");
   await executar(voltarPara, async () => {
     const c = await contextoProjetoAcao(id, "ver_projeto");
     const rid = texto(fd, "id");
