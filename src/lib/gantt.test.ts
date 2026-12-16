@@ -30,3 +30,18 @@ describe("escala do gantt", () => {
     expect(posicaoDia(e, "2027-01-01")).toBeCloseTo((0.5 / 31) * 100);
   });
 });
+
+import { criaCiclo, violaDependencia } from "./gantt";
+describe("dependências entre tarefas", () => {
+  const deps = [{ predecessoraId: "a", sucessoraId: "b" }, { predecessoraId: "b", sucessoraId: "c" }];
+  it("deteta ciclos e autodependência", () => {
+    expect(criaCiclo(deps, "c", "a")).toBe(true);
+    expect(criaCiclo(deps, "a", "a")).toBe(true);
+    expect(criaCiclo(deps, "a", "c")).toBe(false);
+  });
+  it("fim-início violado quando a sucessora começa antes do fim", () => {
+    expect(violaDependencia("2027-03-10", "2027-03-10")).toBe(true);
+    expect(violaDependencia("2027-03-10", "2027-03-11")).toBe(false);
+    expect(violaDependencia(null, "2027-03-11")).toBe(false);
+  });
+});

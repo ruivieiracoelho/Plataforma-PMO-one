@@ -54,3 +54,25 @@ export function posicaoDia(e: Escala, dia: string): number | null {
   if (dia < e.inicio || dia > e.fim) return null;
   return (((t(dia) - t(e.inicio)) / DIA + 0.5) / e.dias) * 100;
 }
+
+export interface Dep { predecessoraId: string; sucessoraId: string }
+
+/** Acrescentar pred → suc cria um ciclo? (há caminho suc → … → pred nas dependências existentes) */
+export function criaCiclo(deps: Dep[], pred: string, suc: string): boolean {
+  if (pred === suc) return true;
+  const visto = new Set<string>();
+  const pilha = [suc];
+  while (pilha.length) {
+    const x = pilha.pop()!;
+    if (x === pred) return true;
+    if (visto.has(x)) continue;
+    visto.add(x);
+    for (const d of deps) if (d.predecessoraId === x) pilha.push(d.sucessoraId);
+  }
+  return false;
+}
+
+/** Dependência fim-início violada: a sucessora começa antes (ou no dia) do fim da predecessora. */
+export function violaDependencia(predFim: string | null, sucInicio: string | null): boolean {
+  return !!predFim && !!sucInicio && sucInicio <= predFim;
+}

@@ -1,7 +1,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { contextoProjetoPagina } from "@/lib/servico";
-import { validarAtividadeRaci, type LetraRaci } from "@/lib/dominio";
+import { COR_FASE, DESCRICAO_FASE, FASES, validarAtividadeRaci, type Fase, type LetraRaci } from "@/lib/dominio";
 import { Botao, Cartao, Entrada, Etiqueta } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
 import CelulaRaci from "@/components/celula-raci";
@@ -17,6 +17,11 @@ export default async function Raci({ params, searchParams }: PageProps<"/projeto
   const atrib = atividades.length ? await db.select().from(schema.atribuicoesRaci).where(inArray(schema.atribuicoesRaci.atividadeId, atividades.map((a) => a.id))) : [];
   const letra = (a: string, s: string) => atrib.find((x) => x.atividadeId === a && x.stakeholderId === s)?.letra ?? "";
   const edita = c.pode("editar_projeto");
+  // V3.2 · agrupar por fase do ciclo de vida (atividades sem fase no fim)
+  const ordemFase = (f: Fase | null) => (f ? FASES.indexOf(f) : FASES.length);
+  const ordenadas = [...atividades].sort((a, b) => ordemFase(a.fase) - ordemFase(b.fase) || a.ordem - b.ordem);
+  const numero = new Map(ordenadas.map((a, i) => [a.id, i + 1]));
+  const grupos = [...FASES, null].map((fase) => ({ fase, atividades: ordenadas.filter((a) => (a.fase ?? null) === fase) })).filter((g) => g.atividades.length);
   return (
     <div className="space-y-4">
       <Mensagens searchParams={searchParams} />
@@ -40,23 +45,40 @@ export default async function Raci({ params, searchParams }: PageProps<"/projeto
                   {sts.map((s) => <th key={s.id} className="max-w-24 px-1 py-2 text-center font-semibold leading-tight" title={s.tipo}>{s.nome}</th>)}
                   <th className="px-2 py-2 text-left font-medium">Validação</th>
                 </tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {atividades.map((a, n) => {
-                    const v = validarAtividadeRaci(atrib.filter((x) => x.atividadeId === a.id).map((x) => x.letra as LetraRaci));
-                    return (
-                      <tr key={a.id} className={v.valida ? "" : "bg-red-50"}>
-                        <td className="px-2 py-1.5 font-mono text-xs text-slate-400">{String(n + 1).padStart(2, "0")}</td>
-                        <td className="px-2 py-1.5">{a.descricao}</td>
-                        {sts.map((s) => (
-                          <td key={s.id} className="px-1 py-1.5 text-center">
-                            <CelulaRaci nome={`raci:${a.id}:${s.id}`} valor={letra(a.id, s.id)} desativado={!edita} rotulo={`${a.descricao} · ${s.nome}`} />
+                {grupos.map((g) => (
+                  <tbody key={g.fase ?? "sem"}>
+                    <tr>
+                      <td colSpan={sts.length + 3} className="pt-3 pb-1">
+                        <div className="flex items-center gap-2 rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-wide" style={{ background: g.fase ? `${COR_FASE[g.fase]}1f` : "#f1f5f9", color: g.fase ? COR_FASE[g.fase] : "#475569" }}>
+                          <span className="font-mono">{g.fase ? String(FASES.indexOf(g.fase) + 1).padStart(2, "0") : "··"}</span>
+                          {g.fase ? `${g.fase} · ${DESCRICAO_FASE[g.fase]}` : "Sem fase atribuída"}
+                        </div>
+                      </td>
+                    </tr>
+                    {g.atividades.map((a) => {
+                      const v = validarAtividadeRaci(atrib.filter((x) => x.atividadeId === a.id).map((x) => x.letra as LetraRaci));
+                      return (
+                        <tr key={a.id} className={`border-b border-slate-100 ${v.valida ? "" : "bg-red-50"}`}>
+                          <td className="px-2 py-1.5 font-mono text-xs text-slate-400">{String(numero.get(a.id)).padStart(2, "0")}</td>
+                          <td className="px-2 py-1.5">
+                            <div>{a.descricao}</div>
+                            {edita && (
+                              <select name={`fase:${a.id}`} defaultValue={a.fase ?? ""} aria-label={`Fase de ${a.descricao}`} className="mt-0.5 rounded border border-slate-200 px-1 text-[11px] text-slate-500">
+                                <option value="">Sem fase</option>{FASES.map((f) => <option key={f} value={f}>{f}</option>)}
+                              </select>
+                            )}
                           </td>
-                        ))}
-                        <td className="px-2 py-1.5 text-xs">{v.valida ? <Etiqueta cor="verde">Válida</Etiqueta> : <span className="text-red-700">{v.erros.join(" ")}</span>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
+                          {sts.map((s) => (
+                            <td key={s.id} className="px-1 py-1.5 text-center">
+                              <CelulaRaci nome={`raci:${a.id}:${s.id}`} valor={letra(a.id, s.id)} desativado={!edita} rotulo={`${a.descricao} · ${s.nome}`} />
+                            </td>
+                          ))}
+                          <td className="px-2 py-1.5 text-xs">{v.valida ? <Etiqueta cor="verde">Válida</Etiqueta> : <span className="text-red-700">{v.erros.join(" ")}</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                ))}
               </table>
             </div>
             {atividades.length === 0 && <p className="py-3 text-sm text-slate-500">Sem atividades.</p>}
@@ -71,6 +93,7 @@ export default async function Raci({ params, searchParams }: PageProps<"/projeto
             <form action={adicionarAtividadeRaci} className="flex gap-2">
               <input type="hidden" name="projetoId" value={id} />
               <Entrada name="descricao" required placeholder="ex.: Aprovar DRN" />
+              <select name="fase" aria-label="Fase" defaultValue={c.projeto.faseAtual} className="rounded-md border border-slate-300 px-2 text-sm"><option value="">Sem fase</option>{FASES.map((f) => <option key={f} value={f}>{f}</option>)}</select>
               <Botao>Adicionar</Botao>
             </form>
           </Cartao>

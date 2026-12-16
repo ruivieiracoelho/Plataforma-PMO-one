@@ -83,3 +83,21 @@ describe("melancia e qualidade de dados", () => {
     expect(lacunasDados({ ...q, fase: "EXECUTE", temGestor: true })).toEqual(["Sem WBS", "Sem baseline", "Sem orçamento", "Sem PDS"]);
   });
 });
+
+import { LIMIARES, normalizarLimiares, validarLimiares } from "./saude";
+describe("limiares configuráveis", () => {
+  it("ignora valores inválidos e mantém os de omissão", () => {
+    const l = normalizarLimiares({ prazoAmbarDias: "3", spiAmbar: "abc", custoAmbarPct: -1, outro: 5 });
+    expect(l.prazoAmbarDias).toBe(3);
+    expect(l.spiAmbar).toBe(LIMIARES.spiAmbar);
+    expect(l.custoAmbarPct).toBe(LIMIARES.custoAmbarPct);
+  });
+  it("valida a coerência entre Âmbar e Vermelho", () => {
+    expect(validarLimiares(LIMIARES)).toEqual([]);
+    expect(validarLimiares({ ...LIMIARES, prazoVermelhoDias: 0, prazoAmbarDias: 5 })).toHaveLength(1);
+  });
+  it("calcula com limiares próprios", () => {
+    const d = { ...base, custoReferencia: 100, custoPrevisao: 108 };
+    expect(calcularSaude(d, { ...LIMIARES, custoVermelhoPct: 0.07 }).custo.cor).toBe("vermelho");
+  });
+});

@@ -6,6 +6,7 @@ import { exigirUtilizador } from "@/lib/auth";
 import { auditar, contextoProjetoAcao, criarProjeto, exigirGlobal, notificar, ErroPermissao } from "@/lib/servico";
 import { executar, ErroValidacao, inteiro, obrigatorio, texto, textoOuNull, voltar } from "@/lib/acao";
 import { proximoCodigoWbs } from "@/lib/dominio";
+import { criaCiclo } from "@/lib/gantt";
 
 const rota = (id: string, sub: string) => `/projetos/${id}/${sub}`;
 const num = (fd: FormData, k: string): string | null => {
@@ -329,5 +330,33 @@ export async function decidirChangeRequest(fd: FormData) {
     }
     await auditar(db, c.u, { entidade: "change_request", entidadeId: crId, projetoId: id, acao: `cr:${acao}` });
     return acao === "analisar" ? "Em análise." : `CR-${cr.numero} ${acao}.`;
+  });
+}
+
+// ---------- V3.2 · Dependências fim-início entre tarefas ----------
+export async function adicionarDependenciaTarefa(fd: FormData) {
+  const id = texto(fd, "projetoId");
+  await executar(rota(id, "plano"), async () => {
+    const c = await contextoProjetoAcao(id, "editar_projeto");
+    const pred = texto(fd, "predecessoraId"), suc = texto(fd, "sucessoraId");
+    const tarefas = await db.select({ id: schema.tarefas.id, nome: schema.tarefas.nome }).from(schema.tarefas).where(eq(schema.tarefas.projetoId, id));
+    if (!tarefas.some((t) => t.id === pred) || !tarefas.some((t) => t.id === suc)) throw new ErroValidacao("Escolha duas tarefas deste projeto.");
+    const deps = await db.select().from(schema.dependenciasTarefa).where(eq(schema.dependenciasTarefa.projetoId, id));
+    if (deps.some((d) => d.predecessoraId === pred && d.sucessoraId === suc)) throw new ErroValidacao("Essa dependência já existe.");
+    if (criaCiclo(deps, pred, suc)) throw new ErroValidacao("Essa dependência criava um ciclo (uma tarefa a depender de si própria).");
+    const [d] = await db.insert(schema.dependenciasTarefa).values({ projetoId: id, predecessoraId: pred, sucessoraId: suc }).returning();
+    await auditar(db, c.u, { entidade: "dependencia_tarefa", entidadeId: d.id, projetoId: id, acao: "criar", depois: d });
+    return "Dependência adicionada.";
+  });
+}
+
+export async function removerDependenciaTarefa(fd: FormData) {
+  const id = texto(fd, "projetoId");
+  await executar(rota(id, "plano"), async () => {
+    const c = await contextoProjetoAcao(id, "editar_projeto");
+    const did = texto(fd, "id");
+    const [antes] = await db.delete(schema.dependenciasTarefa)
+      .where(and(eq(schema.dependenciasTarefa.id, did), eq(schema.dependenciasTarefa.projetoId, id))).returning();
+    if (antes) await auditar(db, c.u, { entidade: "dependencia_tarefa", entidadeId: did, projetoId: id, acao: "eliminar", antes });
   });
 }

@@ -57,7 +57,46 @@ export const LIMIARES = {
   acoesVencidasAmbar: 3,
   crPendentesAmbar: 1,
   crPendentesVermelho: 4,
-} as const;
+};
+export type Limiares = typeof LIMIARES;
+
+/** Descrição dos limiares para o ecrã de configuração (unidade e intervalo aceite). */
+export const CAMPOS_LIMIARES: { chave: keyof Limiares; rotulo: string; min: number; max: number; passo: number }[] = [
+  { chave: "prazoAmbarDias", rotulo: "Prazo: dias de atraso vs baseline para Âmbar", min: 0, max: 365, passo: 1 },
+  { chave: "prazoVermelhoDias", rotulo: "Prazo: dias de atraso vs baseline acima dos quais é Vermelho", min: 0, max: 365, passo: 1 },
+  { chave: "spiAmbar", rotulo: "SPI abaixo do qual é Âmbar", min: 0, max: 2, passo: 0.01 },
+  { chave: "spiVermelho", rotulo: "SPI abaixo do qual é Vermelho", min: 0, max: 2, passo: 0.01 },
+  { chave: "custoAmbarPct", rotulo: "Custo: desvio da previsão acima do qual é Âmbar (0,05 = 5%)", min: 0, max: 5, passo: 0.01 },
+  { chave: "custoVermelhoPct", rotulo: "Custo: desvio da previsão acima do qual é Vermelho (0,10 = 10%)", min: 0, max: 5, passo: 0.01 },
+  { chave: "riscoCritico", rotulo: "Severidade de risco crítico (agrava o global)", min: 1, max: 25, passo: 1 },
+  { chave: "riscoAlto", rotulo: "Severidade de risco alto", min: 1, max: 25, passo: 1 },
+  { chave: "acoesVencidasAmbar", rotulo: "Ações vencidas que tornam o global Âmbar", min: 1, max: 100, passo: 1 },
+  { chave: "crPendentesAmbar", rotulo: "Change requests por decidir para Âmbar no âmbito", min: 1, max: 100, passo: 1 },
+  { chave: "crPendentesVermelho", rotulo: "Change requests por decidir para Vermelho no âmbito", min: 1, max: 100, passo: 1 },
+];
+
+/** Junta valores guardados aos valores por omissão, ignorando o que não for número válido ou estiver fora do intervalo. */
+export function normalizarLimiares(guardado: unknown): Limiares {
+  const out = { ...LIMIARES };
+  if (guardado && typeof guardado === "object") {
+    for (const c of CAMPOS_LIMIARES) {
+      const v = Number((guardado as Record<string, unknown>)[c.chave]);
+      if (Number.isFinite(v) && v >= c.min && v <= c.max) out[c.chave] = v;
+    }
+  }
+  return out;
+}
+
+/** Regras de coerência entre limiares; devolve mensagens de erro. */
+export function validarLimiares(l: Limiares): string[] {
+  const e: string[] = [];
+  if (l.prazoVermelhoDias < l.prazoAmbarDias) e.push("O limiar de Vermelho do prazo tem de ser maior ou igual ao de Âmbar.");
+  if (l.spiVermelho > l.spiAmbar) e.push("O SPI de Vermelho tem de ser menor ou igual ao de Âmbar.");
+  if (l.custoVermelhoPct < l.custoAmbarPct) e.push("O desvio de custo de Vermelho tem de ser maior ou igual ao de Âmbar.");
+  if (l.riscoCritico < l.riscoAlto) e.push("A severidade crítica tem de ser maior ou igual à alta.");
+  if (l.crPendentesVermelho < l.crPendentesAmbar) e.push("O número de CRs para Vermelho tem de ser maior ou igual ao de Âmbar.");
+  return e;
+}
 
 const ORDEM: Record<Cor, number> = { verde: 0, ambar: 1, vermelho: 2 };
 export function pior(...cores: (Cor | null)[]): Cor | null {
@@ -94,8 +133,7 @@ export function tarefasAtrasadas(tarefas: TarefaSaude[], hoje: string): number {
   return tarefas.filter((t) => !pais.has(t.id) && t.fim && t.fim < hoje && t.progresso < 100).length;
 }
 
-export function calcularSaude(d: DadosSaude): Saude {
-  const L = LIMIARES;
+export function calcularSaude(d: DadosSaude, L: Limiares = LIMIARES): Saude {
   const ativo = ["ativo", "suspenso", "rascunho"].includes(d.estado);
 
   // ---- Prazo

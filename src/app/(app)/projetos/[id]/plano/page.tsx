@@ -5,19 +5,22 @@ import { compararWbs, desvioDias, dataISO } from "@/lib/dominio";
 import { Botao, Campo, Cartao, Entrada, Etiqueta, Selecao, Tabela, dataHoraPT, dataPT } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
 import Gantt from "@/components/gantt";
-import { adicionarComunicacao, adicionarTarefa, atualizarTarefa, guardarBaseline } from "@/app/acoes/planeamento";
+import { adicionarComunicacao, adicionarDependenciaTarefa, adicionarTarefa, atualizarTarefa, guardarBaseline, removerDependenciaTarefa } from "@/app/acoes/planeamento";
+import { violaDependencia } from "@/lib/gantt";
 
 type Snap = { fimPrevisto: string | null; tarefas: { id: string; inicio?: string | null; fim: string | null }[]; custoOrcado: number };
 
 export default async function Plano({ params, searchParams }: PageProps<"/projetos/[id]/plano">) {
   const { id } = await params;
   const c = await contextoProjetoPagina(id);
-  const [tarefas, baselines, comunicacao, fases] = await Promise.all([
+  const [tarefas, baselines, comunicacao, fases, deps] = await Promise.all([
     db.select().from(schema.tarefas).where(eq(schema.tarefas.projetoId, id)),
     db.select({ b: schema.baselines, autor: schema.utilizadores.nome }).from(schema.baselines).leftJoin(schema.utilizadores, eq(schema.baselines.autorId, schema.utilizadores.id)).where(eq(schema.baselines.projetoId, id)).orderBy(desc(schema.baselines.criadoEm)),
     db.select().from(schema.planoComunicacao).where(eq(schema.planoComunicacao.projetoId, id)),
     db.select().from(schema.fases).where(eq(schema.fases.projetoId, id)),
+    db.select().from(schema.dependenciasTarefa).where(eq(schema.dependenciasTarefa.projetoId, id)),
   ]);
+  const nomeT = (tid: string) => { const t = tarefas.find((x) => x.id === tid); return t ? `${t.codigoWbs} ${t.nome}` : "?"; };
   tarefas.sort((a, b) => compararWbs(a.codigoWbs, b.codigoWbs));
   const ativa = baselines.find((x) => x.b.ativa)?.b;
   const snap = ativa?.snapshot as Snap | undefined;
@@ -39,10 +42,35 @@ export default async function Plano({ params, searchParams }: PageProps<"/projet
         <Cartao><p className="text-xs uppercase text-slate-500">Desvio de prazo vs baseline</p><p className={`text-2xl font-semibold ${dProj && dProj > 0 ? "text-red-700" : ""}`}>{dProj == null ? "—" : `${dProj > 0 ? "+" : ""}${dProj} dias`}</p></Cartao>
       </div>
       <Cartao titulo="Gantt do projeto" acoes={<span className="text-xs text-slate-500">Cores por pacote de trabalho · linha vermelha = hoje</span>}>
-        <Gantt hoje={hoje}
+        <Gantt hoje={hoje} dependencias={deps}
           tarefas={tarefas}
           fases={fases.sort((a, b) => a.ordem - b.ordem).map((f) => ({ tipo: f.tipo, inicio: f.inicioReal ?? f.inicioPrevisto, fim: f.fimReal ?? f.fimPrevisto, real: !!f.inicioReal }))}
           baseline={snap ? new Map(snap.tarefas.map((x) => [x.id, { inicio: x.inicio ?? null, fim: x.fim }])) : undefined} />
+      </Cartao>
+      <Cartao titulo={`Dependências entre tarefas (${deps.length})`}>
+        <p className="mb-2 text-xs text-slate-500">Fim-início: a sucessora só deve começar depois de a predecessora acabar. As violações aparecem a vermelho no Gantt.</p>
+        <ul className="mb-3 space-y-1 text-sm">
+          {deps.map((d) => {
+            const a = tarefas.find((t) => t.id === d.predecessoraId), b = tarefas.find((t) => t.id === d.sucessoraId);
+            const viola = violaDependencia(a?.fim ?? null, b?.inicio ?? null);
+            return (
+              <li key={d.id} className="flex flex-wrap items-center gap-2">
+                <span>{nomeT(d.predecessoraId)} <span className="text-slate-400">→</span> {nomeT(d.sucessoraId)}</span>
+                {viola && <Etiqueta cor="vermelho">Começa antes do fim da predecessora</Etiqueta>}
+                {edita && <form action={removerDependenciaTarefa}><input type="hidden" name="projetoId" value={id} /><input type="hidden" name="id" value={d.id} /><Botao variante="fantasma" className="text-xs">Remover</Botao></form>}
+              </li>
+            );
+          })}
+          {deps.length === 0 && <li className="text-slate-500">Sem dependências.</li>}
+        </ul>
+        {edita && tarefas.length > 1 && (
+          <form action={adicionarDependenciaTarefa} className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+            <input type="hidden" name="projetoId" value={id} />
+            <Campo rotulo="Predecessora"><Selecao name="predecessoraId" required>{tarefas.map((t) => <option key={t.id} value={t.id}>{t.codigoWbs} {t.nome}</option>)}</Selecao></Campo>
+            <Campo rotulo="Sucessora"><Selecao name="sucessoraId" required>{tarefas.map((t) => <option key={t.id} value={t.id}>{t.codigoWbs} {t.nome}</option>)}</Selecao></Campo>
+            <Botao>Adicionar dependência</Botao>
+          </form>
+        )}
       </Cartao>
       <Cartao titulo="WBS e calendário (edição)">
         <Tabela cabecalho={["WBS", "Tarefa / pacote", "Responsável", "Início", "Fim", "Esforço (h)", "Progresso", "Desvio", ""]} vazio={tarefas.length === 0}>
