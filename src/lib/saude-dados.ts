@@ -7,7 +7,12 @@ import { calcularSaude, lacunasDados, type Saude, type TarefaSaude } from "./sau
 type Projeto = typeof schema.projetos.$inferSelect;
 interface Snap { tarefas?: { fim: string | null }[] }
 
-export interface SaudeProjeto { saude: Saude; lacunas: string[] }
+export interface SaudeProjeto {
+  saude: Saude;
+  lacunas: string[];
+  /** Números de base para os painéis do portfolio. */
+  base: { riscoMax: number; acoesVencidas: number; orcamento: number | null; real: number; previsao: number | null };
+}
 
 /** Calcula a saúde de vários projetos com um número fixo de consultas (não uma por projeto). */
 export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, SaudeProjeto>> {
@@ -20,7 +25,7 @@ export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, Sa
       .from(schema.tarefas).where(inArray(schema.tarefas.projetoId, ids)),
     db.select({ projetoId: schema.baselines.projetoId, snapshot: schema.baselines.snapshot }).from(schema.baselines)
       .where(and(inArray(schema.baselines.projetoId, ids), eq(schema.baselines.ativa, true))),
-    db.select({ projetoId: schema.linhasCusto.projetoId, orcado: sql<string>`sum(${schema.linhasCusto.orcado})`, previsao: sql<string>`sum(${schema.linhasCusto.previsao})`, n: sql<number>`count(*)::int` })
+    db.select({ projetoId: schema.linhasCusto.projetoId, orcado: sql<string>`sum(${schema.linhasCusto.orcado})`, previsao: sql<string>`sum(${schema.linhasCusto.previsao})`, real: sql<string>`sum(${schema.linhasCusto.real})`, n: sql<number>`count(*)::int` })
       .from(schema.linhasCusto).where(inArray(schema.linhasCusto.projetoId, ids)).groupBy(schema.linhasCusto.projetoId),
     db.select().from(schema.orcamentos).where(inArray(schema.orcamentos.projetoId, ids)),
     db.select({ projetoId: schema.riscos.projetoId, p: schema.riscos.probabilidade, i: schema.riscos.impacto }).from(schema.riscos)
@@ -49,11 +54,13 @@ export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, Sa
     const iniExec = exec.find((x) => x.projetoId === p.id)?.inicioReal ?? null;
     const atrasoPds = ["EXECUTE", "DELIVER"].includes(p.faseAtual) && p.estado === "ativo"
       && pdsEmAtraso(ultimoPds ? new Date(ultimoPds) : null, new Date(), iniExec ? new Date(iniExec) : null);
+    const sev = riscos.filter((r) => r.projetoId === p.id).map((r) => severidade(r.p, r.i));
+    const vencidas = acoes.find((x) => x.projetoId === p.id)?.n ?? 0;
     const saude = calcularSaude({
       hoje, estado: p.estado, fimPrevisto: p.fimPrevisto, tarefas: ts, fimBaseline,
       custoReferencia: ref, custoPrevisao: c ? Number(c.previsao) : null,
-      riscosSeveridade: riscos.filter((r) => r.projetoId === p.id).map((r) => severidade(r.p, r.i)),
-      acoesVencidas: acoes.find((x) => x.projetoId === p.id)?.n ?? 0,
+      riscosSeveridade: sev,
+      acoesVencidas: vencidas,
       crPendentes: crs.find((x) => x.projetoId === p.id)?.n ?? 0,
       pdsEmAtraso: atrasoPds,
     });
@@ -61,7 +68,10 @@ export async function carregarSaude(projetos: Projeto[]): Promise<Map<string, Sa
       fase: p.faseAtual, temGestor: gestores.some((g) => g.projetoId === p.id), temDatas: !!(p.inicioPrevisto && p.fimPrevisto),
       temWbs: ts.length > 0, temBaseline: !!snap, temOrcamento: !!(o?.aprovado || c?.n), temPds: !!ultimoPds,
     });
-    out.set(p.id, { saude, lacunas });
+    out.set(p.id, {
+      saude, lacunas,
+      base: { riscoMax: sev.length ? Math.max(...sev) : 0, acoesVencidas: vencidas, orcamento: ref, real: c ? Number(c.real) : 0, previsao: c ? Number(c.previsao) : null },
+    });
   }
   return out;
 }

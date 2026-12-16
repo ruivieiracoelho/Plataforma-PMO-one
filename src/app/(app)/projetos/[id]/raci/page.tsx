@@ -4,6 +4,7 @@ import { contextoProjetoPagina } from "@/lib/servico";
 import { validarAtividadeRaci, type LetraRaci } from "@/lib/dominio";
 import { Botao, Cartao, Entrada, Etiqueta } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
+import CelulaRaci from "@/components/celula-raci";
 import { adicionarAtividadeRaci, guardarRaci, removerAtividadeRaci } from "@/app/acoes/projeto";
 
 export default async function Raci({ params, searchParams }: PageProps<"/projetos/[id]/raci">) {
@@ -20,29 +21,35 @@ export default async function Raci({ params, searchParams }: PageProps<"/projeto
     <div className="space-y-4">
       <Mensagens searchParams={searchParams} />
       <Cartao titulo="Matriz RACI">
-        <p className="mb-3 text-sm text-slate-600">R: Responsible · A: Accountable (um e um só por atividade) · C: Consulted · I: Informed. As colunas são os stakeholders do projeto.</p>
+        <div className="mb-4 grid gap-2 text-xs sm:grid-cols-4">
+          {([["R", "Responsible", "Faz o trabalho", "bg-blue-600 text-white"], ["A", "Accountable", "Responde pelo resultado (um e só um)", "bg-slate-900 text-white"], ["C", "Consulted", "Dá contributo antes", "bg-blue-100 text-blue-900"], ["I", "Informed", "É mantido informado", "bg-slate-100 text-slate-500"]] as const).map(([l, n, d, c]) => (
+            <div key={l} className="flex items-center gap-2">
+              <span className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold ${c}`}>{l}</span>
+              <span><span className="font-semibold text-slate-800">{n}</span><span className="block text-slate-500">{d}</span></span>
+            </div>
+          ))}
+        </div>
         {sts.length === 0 ? <p className="text-sm text-amber-700">Registe primeiro os stakeholders.</p> : (
           <form action={guardarRaci}>
             <input type="hidden" name="projetoId" value={id} />
             <div className="overflow-x-auto">
               <table className="text-sm">
-                <thead><tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="px-2 py-2 text-left font-medium">Atividade / entregável</th>
-                  {sts.map((s) => <th key={s.id} className="px-1 py-2 font-medium" title={s.tipo}>{s.nome}</th>)}
+                <thead><tr className="border-b-2 border-slate-800 text-xs text-slate-600">
+                  <th className="w-8 px-2 py-2 text-left font-semibold">#</th>
+                  <th className="px-2 py-2 text-left font-semibold uppercase tracking-wide">Atividade / entregável</th>
+                  {sts.map((s) => <th key={s.id} className="max-w-24 px-1 py-2 text-center font-semibold leading-tight" title={s.tipo}>{s.nome}</th>)}
                   <th className="px-2 py-2 text-left font-medium">Validação</th>
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
-                  {atividades.map((a) => {
+                  {atividades.map((a, n) => {
                     const v = validarAtividadeRaci(atrib.filter((x) => x.atividadeId === a.id).map((x) => x.letra as LetraRaci));
                     return (
                       <tr key={a.id} className={v.valida ? "" : "bg-red-50"}>
+                        <td className="px-2 py-1.5 font-mono text-xs text-slate-400">{String(n + 1).padStart(2, "0")}</td>
                         <td className="px-2 py-1.5">{a.descricao}</td>
                         {sts.map((s) => (
                           <td key={s.id} className="px-1 py-1.5 text-center">
-                            <select name={`raci:${a.id}:${s.id}`} defaultValue={letra(a.id, s.id)} disabled={!edita} aria-label={`${a.descricao} · ${s.nome}`}
-                              className="rounded border border-slate-300 px-1 py-0.5 text-sm">
-                              <option value=""></option><option>R</option><option>A</option><option>C</option><option>I</option>
-                            </select>
+                            <CelulaRaci nome={`raci:${a.id}:${s.id}`} valor={letra(a.id, s.id)} desativado={!edita} rotulo={`${a.descricao} · ${s.nome}`} />
                           </td>
                         ))}
                         <td className="px-2 py-1.5 text-xs">{v.valida ? <Etiqueta cor="verde">Válida</Etiqueta> : <span className="text-red-700">{v.erros.join(" ")}</span>}</td>
@@ -54,6 +61,7 @@ export default async function Raci({ params, searchParams }: PageProps<"/projeto
             </div>
             {atividades.length === 0 && <p className="py-3 text-sm text-slate-500">Sem atividades.</p>}
             {edita && atividades.length > 0 && <Botao className="mt-3">Guardar matriz</Botao>}
+            <p className="mt-4 border-t border-slate-200 pt-2 text-xs text-slate-500"><span className="font-semibold uppercase tracking-wide text-slate-700">Regras</span> · Exatamente um A por atividade · Pelo menos um R · Poucos C</p>
           </form>
         )}
       </Cartao>

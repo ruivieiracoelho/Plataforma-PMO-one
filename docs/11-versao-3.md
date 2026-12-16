@@ -51,6 +51,12 @@ O que custa intervenção a mais ou confunde:
 
 O grupo da fase atual tem um ponto azul. Os URLs não mudam, por isso ligações antigas continuam a funcionar.
 
+### 3.3 Layout visual (feito na V3.1, a partir de referências do Rui)
+- **Dashboard executivo**: KPIs grandes, gauge do RAG declarado, resumo de estado por dimensão (global declarado e calculado, prazo, custo, âmbito, riscos, ações), projetos por objetivo estratégico, projetos por fase, orçamento vs real vs previsão por portfolio e tabela com colunas financeiras.
+- **Gantt do projeto** (separador WBS e plano): fases do ciclo de vida no topo, pacotes da WBS como grupos coloridos, barras com progresso, estado (Concluída, Em curso, Por iniciar, Atrasada), marcos em losango, baseline sob a barra e linha de hoje. As setas de dependência entre tarefas ficam para depois: o modelo atual só tem dependências entre projetos.
+- **RACI colorida**: A escuro, R azul, C azul claro, I cinzento, com legenda e regras. Agrupar atividades por fase exige um campo novo (V3.2).
+- **Planeador de capacidade** (`/capacidade/planeador`): pessoa × dia, horas livres por dia (negativas a vermelho), barras das alocações por projeto, dia de hoje destacado, fins de semana a cinzento.
+
 ## 4. Funcionalidades novas
 
 Legenda: **Menos intervenção** reduz trabalho manual; **Mais valor** acrescenta capacidade de gestão.
