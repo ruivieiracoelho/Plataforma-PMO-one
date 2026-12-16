@@ -38,6 +38,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           {gestao && <NavLink href="/cenarios">Cenários what-if</NavLink>}
           {gestao && <NavLink href="/admin/modelos">Modelos de projeto</NavLink>}
           {gestao && <NavLink href="/admin/checklists">Checklists de fase</NavLink>}
+          {gestao && <NavLink href="/admin/importar">Importar projetos</NavLink>}
           {gestao && <NavLink href="/admin/auditoria">Auditoria</NavLink>}
         </nav>
         <div className="border-t border-slate-200 p-3 text-sm">
