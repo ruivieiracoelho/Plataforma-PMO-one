@@ -4,7 +4,7 @@
 // Uso: npm run db:demo   (ou no build da Vercel com SEED_DEMO=1)
 // Remover: apagar os projetos do portfolio DEMO e os registos marcados "[DEMO]".
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db/index";
 import { hashPalavraPasse } from "../lib/senha";
 import { criarProjeto } from "../lib/nucleo";
