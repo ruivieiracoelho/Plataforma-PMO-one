@@ -11,6 +11,9 @@ if (!url) throw new Error("DATABASE_URL em falta");
 const sql = globalForDb.sql ?? postgres(url, {
   max: 5,
   prepare: false, // pooler de transações do Supabase
+  // Sem pipelining: o pooler de transações (Supavisor) pendura com várias consultas em voo
+  // na mesma ligação (backend fica "active / ClientRead" e o pedido morre aos 300 s).
+  max_pipeline: 1,
   connect_timeout: 10, // falhar depressa em vez de pendurar o pedido
   idle_timeout: 20, // fechar ligações paradas: o pooler pode cortá-las sem aviso
   max_lifetime: 60 * 30,

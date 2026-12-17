@@ -1,8 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { contextoProjetoPagina } from "@/lib/servico";
 import { compararWbs, desvioDias, dataISO } from "@/lib/dominio";
-import { Botao, Campo, Cartao, Entrada, Etiqueta, Selecao, Tabela, dataHoraPT, dataPT } from "@/components/ui";
+import { Botao, Campo, Cartao, Entrada, Etiqueta, Selecao, Tabela, dataHoraPT } from "@/components/ui";
 import Mensagens from "@/components/mensagens";
 import Gantt from "@/components/gantt";
 import { adicionarComunicacao, adicionarTarefa, atualizarTarefa, guardarBaseline } from "@/app/acoes/planeamento";

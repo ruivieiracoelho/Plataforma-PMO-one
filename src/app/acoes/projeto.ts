@@ -370,6 +370,14 @@ const esquemaPds = z.object({
   ragGlobal: z.enum(RAGS), ragAmbito: z.enum(RAGS), ragPrazo: z.enum(RAGS), ragCusto: z.enum(RAGS),
 });
 
+/** Regra: RAG do projeto = RAG do PDS submetido mais recente (por data do PDS, não por ordem de submissão). */
+async function atualizarRagProjeto(projetoId: string) {
+  const [ultimo] = await db.select().from(schema.pds)
+    .where(and(eq(schema.pds.projetoId, projetoId), eq(schema.pds.submetido, true)))
+    .orderBy(desc(schema.pds.data), desc(schema.pds.criadoEm)).limit(1);
+  if (ultimo) await db.update(schema.projetos).set({ rag: ultimo.ragGlobal, atualizadoEm: new Date() }).where(eq(schema.projetos.id, projetoId));
+}
+
 export async function criarPds(fd: FormData) {
   const id = texto(fd, "projetoId");
   await executar(rota(id, "pds"), async () => {
@@ -378,9 +386,9 @@ export async function criarPds(fd: FormData) {
     if (!r.success) throw new ErroValidacao("Preencha a data e todos os estados RAG.");
     const submetido = texto(fd, "submeter") === "1";
     const [p] = await db.insert(schema.pds).values({ projetoId: id, ...r.data, submetido, autorId: c.u.id }).returning();
-    if (submetido) await db.update(schema.projetos).set({ rag: r.data.ragGlobal, atualizadoEm: new Date() }).where(eq(schema.projetos.id, id));
+    if (submetido) await atualizarRagProjeto(id);
     await auditar(db, c.u, { entidade: "pds", entidadeId: p.id, projetoId: id, acao: submetido ? "submeter" : "criar_rascunho", depois: p });
-    return submetido ? "PDS submetido. O RAG do projeto foi atualizado." : "Rascunho de PDS guardado.";
+    return submetido ? "PDS submetido. O RAG do projeto segue o PDS submetido mais recente." : "Rascunho de PDS guardado.";
   });
 }
 
@@ -392,9 +400,7 @@ export async function submeterPds(fd: FormData) {
     const [p] = await db.update(schema.pds).set({ submetido: true, atualizadoEm: new Date() })
       .where(and(eq(schema.pds.id, pid), eq(schema.pds.projetoId, id), eq(schema.pds.submetido, false))).returning();
     if (!p) throw new ErroValidacao("PDS não encontrado ou já submetido.");
-    // RAG do projeto = RAG do PDS submetido mais recente (por data)
-    const [ultimo] = await db.select().from(schema.pds).where(and(eq(schema.pds.projetoId, id), eq(schema.pds.submetido, true))).orderBy(desc(schema.pds.data), desc(schema.pds.criadoEm)).limit(1);
-    await db.update(schema.projetos).set({ rag: ultimo.ragGlobal }).where(eq(schema.projetos.id, id));
+    await atualizarRagProjeto(id);
     await auditar(db, c.u, { entidade: "pds", entidadeId: pid, projetoId: id, acao: "submeter" });
     return "PDS submetido.";
   });
